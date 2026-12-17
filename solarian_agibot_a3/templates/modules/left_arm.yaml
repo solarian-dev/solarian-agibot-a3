@@ -1,0 +1,54 @@
+# Default configuration for A3LeftArmModule.
+#
+# solarian install copies this to conf/modules/left_arm.yaml; keep the name
+# the Robot gives the attribute.
+#
+# Every A3 module has a port of its own, all reaching the one bridge to the
+# robot's SDK: `<transport>:<module>`. The transport is the deployment's
+# a3_transport, ros2_read_only unless it says otherwise: the bridge then reads
+# the robot and commands nothing. Set it to ros2 to move, or fake for an A3 in
+# memory. The sim ignores it.
+actuator_port: ${oc.select:deployment.a3_transport,ros2_read_only}:left_arm
+frequency: 50
+interpolator_type: pose
+# Cartesian [m/s, rad/s] and [m/s^2, rad/s^2]; joint rad/s and rad/s^2.
+# Conservative for bring-up: these arms move near people.
+max_speed: [0.2, 0.6]
+max_accel: [0.4, 1.2]
+max_joint_speed: 0.8
+max_joint_accel: 1.5
+
+# Normalized [-100, 100] maps onto each joint's limits in the A3 model, in
+# radians; there is nothing to calibrate. id is the joint's index in the SDK's
+# arm array (left arm 0-6, right arm 7-13), whose wrist order is roll, pitch,
+# yaw. sim_joint is the joint in the composed scene, under the arm's attach
+# prefix.
+actuators:
+    shoulder_pitch:
+        id: 0
+        port: ${actuator_port}
+        sim_joint: "left/shoulder_pitch"
+    shoulder_roll:
+        id: 1
+        port: ${actuator_port}
+        sim_joint: "left/shoulder_roll"
+    shoulder_yaw:
+        id: 2
+        port: ${actuator_port}
+        sim_joint: "left/shoulder_yaw"
+    elbow:
+        id: 3
+        port: ${actuator_port}
+        sim_joint: "left/elbow"
+    wrist_roll:
+        id: 4
+        port: ${actuator_port}
+        sim_joint: "left/wrist_roll"
+    wrist_pitch:
+        id: 5
+        port: ${actuator_port}
+        sim_joint: "left/wrist_pitch"
+    wrist_yaw:
+        id: 6
+        port: ${actuator_port}
+        sim_joint: "left/wrist_yaw"

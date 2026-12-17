@@ -1,0 +1,34 @@
+# Default configuration for A3BaseModule.
+#
+# solarian install copies this to conf/modules/base.yaml. The port reaches the
+# bridge to the robot's SDK. The transport is the deployment's a3_transport,
+# ros2_read_only unless it says otherwise: the bridge then reads the robot and
+# commands nothing. Set it to ros2 to walk, or fake for an A3 in memory.
+actuator_port: ${oc.select:deployment.a3_transport,ros2_read_only}:base
+frequency: 50
+
+# Body twist limits (m/s, rad/s) and ramps (m/s^2, rad/s^2). Conservative for
+# bring-up, at a slow walk around people.
+max_forward_speed: 0.2
+max_lateral_speed: 0.1
+max_angular_speed: 0.3
+max_linear_accel: 0.5
+max_angular_accel: 1.5
+# Stops walking this long after the last SET_VELOCITY.
+command_timeout_s: 0.3
+
+# The base's planar pose in its odometry frame: x and y in m, yaw in rad,
+# unnormalized. In sim they are the body model's planar joints.
+actuators:
+    x:
+        id: 16
+        port: ${actuator_port}
+        sim_joint: "body/base_x"
+    y:
+        id: 17
+        port: ${actuator_port}
+        sim_joint: "body/base_y"
+    yaw:
+        id: 18
+        port: ${actuator_port}
+        sim_joint: "body/base_yaw"

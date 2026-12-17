@@ -1,0 +1,4 @@
+# The sdist carries the script that builds the models from the vendor's,
+# which assets/LICENSE-a3-model names. The vendor's MJCF stays in the
+# repository; tests/test_models.py skips what needs it.
+include tools/build_models.py

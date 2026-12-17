@@ -1,0 +1,23 @@
+# Default configuration for A3HeadModule.
+#
+# solarian install copies this to conf/modules/head.yaml. The port reaches
+# the bridge to the robot's SDK, like the arms' (see left_arm.yaml).
+actuator_port: ${oc.select:deployment.a3_transport,ros2_read_only}:head
+frequency: 50
+interpolator_type: pose
+max_speed: [0.2, 0.6]
+max_accel: [0.4, 1.2]
+max_joint_speed: 0.8
+max_joint_accel: 1.5
+
+# Normalized [-100, 100] over the model's limits: yaw +-60 deg, pitch -25 to
+# +15 deg (positive pitch looks down). id 14 and 15 are the SDK's neck array.
+actuators:
+    yaw:
+        id: 14
+        port: ${actuator_port}
+        sim_joint: "head/yaw"
+    pitch:
+        id: 15
+        port: ${actuator_port}
+        sim_joint: "head/pitch"

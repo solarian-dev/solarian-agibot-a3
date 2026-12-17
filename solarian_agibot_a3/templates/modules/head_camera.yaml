@@ -1,0 +1,51 @@
+# Default configuration for A3CameraModule: the head camera the agent sees,
+# the left eye of the front stereo pair, from its H.265 stream.
+#
+# One of three camera configs `solarian install` copies to conf/modules/, one
+# per module, each on or off with `enabled`:
+#   head_camera.yaml           dual_h265, left eye   enabled (the cheapest)
+#   left_fisheye_camera.yaml   image, left fisheye   disabled
+#   right_fisheye_camera.yaml  image, right fisheye  disabled
+# A disabled module subscribes to and decodes nothing. Declare each enabled
+# one on the robot (`head_camera = A3CameraModule()`), with its entries in the
+# Observation and Action.
+#
+# On the robot the topics publish only after a person enables them (the SDK's
+# EnableCameraImgTopic, both front fisheyes at once, reset by a reboot);
+# Solarian never does. In sim, the `head_cam` MuJoCo camera the project
+# mounts on the head model's `camera` site. On the fake transport it sees black.
+#
+# The port is `<transport>:<camera>`, the camera being its name under /hal/;
+# the deployment's camera_port_head_camera can name another.
+enabled: true
+camera_port: ${oc.select:deployment.a3_transport,ros2_read_only}:${oc.select:deployment.camera_port_head_camera,head_front_dual_fisheye_camera}
+# 10 Hz: the agent and the dashboard need no more. The stream comes at 25 fps
+# (measured; Agibot's config says 30) and is decoded whole; a read crops,
+# shrinks and converts one eye.
+frequency: 10
+sensors:
+  camera:
+    port: ${camera_port}
+    # /hal/<camera>/h265: both eyes stacked in one H.265 picture, decoded by
+    # the HDU's hardware (GStreamer mppvideodec). The cheapest of the three,
+    # measured on the HDU: the robot process took 1.03 cores with no camera,
+    # +0.44 with this one, +0.60 with either raw fisheye. Frames 47 ms old on
+    # average when read (98.7 ms at most).
+    # Without mppvideodec it decodes keyframes only in software (PyAV, one
+    # picture every ~2.4 s), or sends black.
+    source: dual_h265
+    # left, right, or both side by side (give it twice the width).
+    eye: left
+    # s between log lines of its rates and frame ages; 0 logs none.
+    report_every_s: 0
+    fps: 10
+    # An eye is 2400x1800, 4:3.
+    width: 640
+    height: 480
+    resize_width: 640
+    resize_height: 480
+    rotation: 0
+    channels: 3
+    color_mode: rgb
+    sim:
+      camera: head_cam

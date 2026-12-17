@@ -1,0 +1,40 @@
+<mujoco model="a3_head">
+  <compiler angle="radian" autolimits="true" meshdir="meshes/" />
+  <option timestep="0.001" noslip_iterations="3" noslip_tolerance="1e-6" />
+  <default>
+    <geom contype="0" conaffinity="0" friction="1.5 0.005 0.0001" solref="0.005" />
+    <default class="collision">
+      <geom group="3" contype="2" conaffinity="1" solref="0.005 1" friction="1.5 0.005 0.0001" />
+    </default>
+    <default class="visual">
+      <geom group="2" density="0" contype="0" conaffinity="0" />
+    </default>
+    <equality solref="0.005" />
+  </default>
+  <asset>
+    <mesh name="head_yaw_Link" content_type="model/stl" file="head_yaw_Link.STL" />
+    <mesh name="head_pitch_Link" content_type="model/stl" file="head_pitch_Link.STL" />
+    <mesh name="std_head_stereo_camera_Link" content_type="model/stl" file="std_head_stereo_camera_Link.STL" />
+  </asset>
+  <worldbody>
+    <site name="mount" pos="0 0 0" group="5" />
+    <body name="head_yaw_Link" pos="0.0303 0 0.28896" gravcomp="1">
+      <inertial pos="-0.00051068 -0.00466266 0.173807" quat="0.99646 0.0526635 -0.0362023 0.0546288" mass="0.56546" diaginertia="0.00219578 0.00211246 0.00108933" />
+      <joint name="yaw" pos="0 0 0" axis="0 0 1" range="-1.0472 1.0472" actuatorfrcrange="-6 6" actuatorfrclimited="true" damping="1.0" frictionloss="0.1" actuatorgravcomp="true" />
+      <geom class="visual" type="mesh" rgba="0.1 0.1 0.1 1" mesh="head_yaw_Link" />
+      <geom class="collision" type="mesh" rgba="0.1 0.1 0.1 1" mesh="head_yaw_Link" />
+      <body name="head_pitch_Link" pos="0 0 0.21904" gravcomp="1">
+        <inertial pos="0.0204937 0.00056856 0.047024" quat="0.973049 -0.0072176 -0.230468 0.00302893" mass="1.5348" diaginertia="0.011829 0.0105356 0.00889493" />
+        <joint name="pitch" pos="0 0 0" axis="0 1 0" range="-0.436332 0.261799" actuatorfrcrange="-6 6" actuatorfrclimited="true" damping="1.0" frictionloss="0.1" actuatorgravcomp="true" />
+        <geom class="visual" type="mesh" rgba="0.1 0.1 0.1 1" mesh="head_pitch_Link" />
+        <geom class="collision" type="mesh" rgba="0.1 0.1 0.1 1" mesh="head_pitch_Link" />
+        <geom pos="0.0838768 0 -0.0208693" quat="0.996208 0 0.0870047 0" type="mesh" rgba="0.1 0.1 0.1 1" mesh="std_head_stereo_camera_Link" />
+        <site name="camera" pos="0.0838768 0 -0.0208693" quat="-0.541606 -0.454602 0.454602 0.541606" group="5" />
+      </body>
+    </body>
+  </worldbody>
+  <actuator>
+    <position name="yaw" joint="yaw" kp="30" kv="1.5" forcerange="-6 6" inheritrange="1" />
+    <position name="pitch" joint="pitch" kp="30" kv="1.5" forcerange="-6 6" inheritrange="1" />
+  </actuator>
+</mujoco>

@@ -1,0 +1,73 @@
+[project]
+name = "solarian-agibot-a3"
+version = "0.1.0"
+description = "Agibot A3 humanoid for Solarian: arms, head, cameras and walking base, their MuJoCo models, and the bridge to its ROS 2 SDK"
+authors = [
+    {name = "Raul Garreta", email = "raul@solarian.dev"}
+]
+readme = "README.md"
+# The code is Apache-2.0; the robot model under assets/ is Agibot's, under
+# Mulan PSL v2 (assets/LICENSE-a3-model), which ships as a license file too.
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "solarian_agibot_a3/assets/LICENSE-a3-model"]
+requires-python = ">=3.10"
+dependencies = [
+    "solarian>=0.10.0",
+    # The walking base, its actions and events, and the skills; the plumbing
+    # under the modules is in solarian_agibot_a3.common.
+    "solarian-agibot>=0.1.0",
+    "numpy",
+    "pydantic>=2",
+]
+
+[project.optional-dependencies]
+# The robot's SDK is ROS 2 Jazzy with Agibot's message packages, installed on
+# the robot's computer with the robot's software rather than from PyPI;
+# without it the modules still import and run in sim or on the fake
+# transport. The joint limits and the arms' IK come from the models, so the
+# robot needs MuJoCo too.
+hardware = ["solarian[sim]"]
+# The robot's microphones and speaker for solarian-voice.
+voice = ["solarian-voice>=0.1.0"]
+# WebRTC's echo cancellation for the raw microphones (solarian_agibot_a3.common.echo).
+aec = ["livekit>=1.3,<2"]
+# solarian[sim] brings MuJoCo and mink, which the arms' IK needs in the tests.
+dev = ["pytest", "solarian[sim]", "tomli; python_version < '3.11'", "solarian-voice>=0.1.0", "livekit>=1.3,<2"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["solarian_agibot_a3*"]
+
+# `solarian install` copies templates/<folder>/<name>.yaml to conf/<folder>/<name>.yaml.
+# `solarian agent sync` adds agent/AGENTS.md and agent/skills to each project's agent files.
+[tool.setuptools.package-data]
+solarian_agibot_a3 = [
+    "templates/*/*.yaml",
+    "agent/*.md",
+    "agent/skills/*/*",
+    "assets/a3_body.xml",
+    "assets/a3_left_arm.xml",
+    "assets/a3_right_arm.xml",
+    "assets/a3_head.xml",
+    "assets/meshes/*.STL",
+    "assets/LICENSE-a3-model",
+]
+
+[project.entry-points."solarian.actuators"]
+agibot-a3 = "solarian_agibot_a3.actuator:A3Joint"
+
+[project.entry-points."solarian.actuator_buses"]
+agibot-a3 = "solarian_agibot_a3.bus:A3Bus"
+
+[project.entry-points."solarian.modules"]
+agibot-a3-left-arm = "solarian_agibot_a3.module:A3LeftArmModule"
+agibot-a3-right-arm = "solarian_agibot_a3.module:A3RightArmModule"
+agibot-a3-head = "solarian_agibot_a3.module:A3HeadModule"
+agibot-a3-base = "solarian_agibot_a3.module:A3BaseModule"
+agibot-a3-camera = "solarian_agibot_a3.camera:A3CameraModule"
+
+[project.entry-points."solarian.voice_backends"]
+agibot-a3 = "solarian_agibot_a3.voice:A3AudioBackend"
