@@ -8,18 +8,16 @@
 # [-100, 100] over the A3 model's joint limits, as in move.yaml; normalized 0
 # is mid-range, not 0 rad.
 #
-# The poses are the X2's, carried over joint angle by joint angle: the A3's
-# elbow is 90 deg bent at 0 rad (the X2's is straight), its forearm twist is
-# wrist_roll (the X2's wrist_yaw) and its last wrist joint wrist_yaw (the
-# X2's wrist_roll), and its shoulder roll sits 12 deg further out, where the
-# X2's upper arm hangs at zero.
+# The A3's elbow is 90 deg bent at 0 rad, its forearm twist is wrist_roll
+# and its last wrist joint wrist_yaw, and at shoulder roll 0 its upper arm
+# sits 12 deg out from hanging straight down.
 #
 # Every move starts from rest and ramps at the module's max_joint_accel up to
 # its max_joint_speed (conf/modules/*.yaml), so a keyframe's duration_s must
 # cover its move or the next one cuts it short. The head's nods and shakes
 # need 1.5 rad/s and 5.0 rad/s^2 in conf/modules/head.yaml; at the plugin
-# template's 0.8 and 1.5 they are cut well short. The arm keyframes were
-# timed on the X2 at 3.0 rad/s^2 and 1.5 rad/s; at the A3 arms' bring-up
+# template's 0.8 and 1.5 they are cut well short. The arm keyframes are
+# timed for 3.0 rad/s^2 and 1.5 rad/s; at the A3 arms' bring-up
 # limits (0.8 rad/s, 1.5 rad/s^2) their moves need up to 1.4 times as long,
 # so most are cut short (raise the limits to play them whole).
 # Head: pitch 0 deg is 25.0 and each degree down is +5.0; yaw 1 deg is 1.67,

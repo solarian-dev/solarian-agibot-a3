@@ -4,9 +4,8 @@
 # Joint values are normalized [-100, 100] over each joint's limits in the A3
 # model (solarian-agibot-a3's models are the reference; 0 is mid-range, not
 # 0 rad), and the left arm's values mirror the right's. A pose's description
-# is what the agent's planner reads when it picks one. The poses are the X2's,
-# carried over as gesture.yaml says; present, point_forward and raise_arm were
-# then fitted by hand so the arm points the same way.
+# is what the agent's planner reads when it picks one. present, point_forward
+# and raise_arm were fitted by hand so the arm points where they say.
 #
 # Bind MoveSkill with {"arm": "right_arm"}, {"arm": "left_arm"} or
 # {"arm": "head"}; each lists the poses that name its module.
