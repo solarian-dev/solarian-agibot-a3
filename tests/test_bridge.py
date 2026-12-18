@@ -104,7 +104,7 @@ def rpc():
 
 def handed_over(robot, rpc, clock):
     """A bridge that saw a person put the robot from PD_STAND in MOTION."""
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.clock = clock
     run(bridge, clock, PERIOD_S)
     robot.action = "MOTION"
@@ -144,7 +144,7 @@ def sent_nothing(robot):
 # ---- the action gates every command -------------------------------------------
 @pytest.mark.parametrize("action", ["PD_STAND", "PASSIVE", "stale", None])
 def test_nothing_is_sent_and_nothing_called_outside_a_fresh_motion(robot, rpc, clock, caplog, action):
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.clock = clock
     for group in ("left_arm", "right_arm", "head"):
         bridge.hold(group)
@@ -167,7 +167,7 @@ def test_nothing_is_sent_and_nothing_called_outside_a_fresh_motion(robot, rpc, c
 
 
 def test_commands_start_once_the_robot_is_put_in_motion_with_no_key(robot, rpc, clock):
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.clock = clock
     bridge.hold("right_arm")
     operators = []
@@ -198,7 +198,7 @@ def test_a_bridge_that_starts_with_the_robot_in_motion_waits_for_a_person(robot,
     else:
         robot.action = "MOTION"
         robot.action_at = clock.t - 2 * ACTION_MAX_AGE_S if before == "stale MOTION" else None
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.clock = clock
     bridge.hold("right_arm")
     run(bridge, clock, 0.1)
@@ -228,7 +228,7 @@ def test_a_bridge_that_starts_with_the_robot_in_motion_waits_for_a_person(robot,
 
 def test_resume_hands_over_a_bridge_that_started_with_the_robot_in_motion(robot, rpc, clock):
     robot.action = "MOTION"
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.clock = clock
     bridge.hold("right_arm")
     run(bridge, clock, 0.1)
@@ -261,7 +261,7 @@ def test_a_target_set_before_motion_is_dropped(bridge, robot, clock):
 def test_read_only_never_sends_nor_calls_whatever_happens(clock, rpc, caplog):
     robot = FakeTransport(read_only=True)
     robot.clock = clock
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     for group in ("left_arm", "right_arm", "head"):
         bridge.hold(group)
 
@@ -306,8 +306,11 @@ def test_make_bridge_picks_the_rpc_for_the_transport():
     assert type(stamp0.rpc).__name__ == "A3Rpc"
     assert {"ros2", "ros2_stamp0", "ros2_read_only"} <= REGISTRY.locked_transports
     assert "fake" not in REGISTRY.locked_transports
-    assert REGISTRY.exclusive_transports == {"ros2", "ros2_stamp0"}
-    for bridge in (fake, robot, stamp0):
+    assert REGISTRY.exclusive_transports == {"ros2", "ros2_stamp0", "ros2_player_neck", "ros2_pnc"}
+    player = make_bridge("ros2_player_neck")
+    assert player.transport.neck_topic == "/motion/player/neck_joint_command"
+    assert robot.transport.neck_topic == "/motion/control/neck_joint_command"
+    for bridge in (fake, robot, stamp0, player):
         bridge._rpc_pool.shutdown()
 
 
@@ -956,7 +959,7 @@ def test_the_robots_odometry_is_used_while_fresh(bridge, robot, clock):
 # ---- the thread and the registry ---------------------------------------------------------
 def test_the_bridge_runs_at_100_hz_on_its_thread(robot, rpc):
     robot.clock = time.monotonic
-    bridge = A3Bridge(robot, rpc)
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
     bridge.step(time.monotonic())
     robot.action = "MOTION"
     bridge.hold("left_arm")
@@ -999,3 +1002,52 @@ def test_two_attaches_share_one_bridge_and_the_robot_transports_share_the_lock(t
         REGISTRY.detach("ros2_read_only")
     assert REGISTRY._lock_fd is None
     assert REGISTRY.lock_path == str(tmp_path / "a3.lock")
+
+
+def test_on_the_a3_motion_player_is_never_called_and_a_moved_group_streams(robot, rpc, clock):
+    bridge = A3Bridge(robot, rpc)
+    bridge.clock = clock
+    run(bridge, clock, PERIOD_S)
+    robot.action = "MOTION"
+    run(bridge, clock, PERIOD_S)
+    bridge.hold("head")
+    run(bridge, clock, 0.2)
+    assert robot.neck_commands == [], "holding alone leaves the head to the robot"
+
+    bridge.set_targets("head", {0: 0.1})
+    run(bridge, clock, 0.5)
+    streamed = len(robot.neck_commands)
+    assert streamed >= 45, "every cycle, so motion_player does not take the head back"
+    assert robot.neck_commands[-1][0] == pytest.approx(0.1, abs=1e-3)
+
+    robot.action = "PD_STAND"
+    run(bridge, clock, 0.2)
+    assert len(robot.neck_commands) == streamed, "nothing once a person takes it"
+    bridge.close()
+    assert rpc.calls == []
+
+
+def test_the_arm_not_commanded_is_held_where_it_stood_while_it_sags(robot, rpc, clock):
+    bridge = A3Bridge(robot, rpc)
+    bridge.clock = clock
+    run(bridge, clock, PERIOD_S)
+    robot.action = "MOTION"
+    run(bridge, clock, PERIOD_S)
+    robot.arms.positions[:7] = 0.3
+    bridge.hold("right_arm")
+    bridge.set_targets("right_arm", {3: 0.5})
+    for _ in range(100):
+        sagged = robot.arms.positions.copy()  # the fake keeps the command it was sent
+        sagged[:7] += 0.003  # gravity, below every target
+        robot.arms.positions = sagged
+        run(bridge, clock, PERIOD_S)
+    left = np.array([command[:7] for command in robot.arm_commands])
+    assert np.allclose(left, left[0]) and left[0][0] < 0.31, "held where it stood, not where it sagged to"
+    assert robot.arm_commands[-1][10] == pytest.approx(0.5, abs=1e-3)
+
+    bridge.release("right_arm")
+    run(bridge, clock, 0.1)
+    bridge.hold("right_arm")
+    bridge.set_targets("right_arm", {3: 0.2})
+    run(bridge, clock, PERIOD_S * 3)
+    assert robot.arm_commands[-1][0] == pytest.approx(robot.arms.positions[0], abs=0.01), "a new start takes it anew"

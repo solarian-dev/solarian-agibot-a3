@@ -173,7 +173,7 @@ def test_an_arm_write_reaches_the_fake_robot_through_the_bridge_thread(buses):
 
     sent = right.bridge.transport.arm_commands[-1]
     assert len(sent) == 14 and sent[10] == pytest.approx(wanted, abs=0.01)
-    assert right.bridge.rpc.calls[0][0] == "stop_motion_player"
+    assert right.bridge.rpc.calls == [], "the A3's motion_player is on the MDU: it is never called"
 
 
 def test_disabling_torque_releases_the_group_and_stops_the_base(buses):

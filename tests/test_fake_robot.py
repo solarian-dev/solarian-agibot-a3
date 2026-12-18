@@ -51,6 +51,12 @@ TICK_S = 0.02
 SEEDED_JOINT_SPEED = 0.8
 
 
+@pytest.fixture(autouse=True)
+def stopping_motion_player(monkeypatch):
+    """These tests cover the bridge that stops motion_player; the A3's default does not."""
+    monkeypatch.setattr(bridge_module, "STOP_MOTION_PLAYER", True)
+
+
 class A3(Robot):
     left_arm = A3LeftArmModule()
     head = A3HeadModule()

@@ -32,6 +32,18 @@ ARM_STATE_TOPIC = "/motion/control/arm_joint_state"
 ARM_COMMAND_TOPIC = "/motion/control/arm_joint_command"
 NECK_STATE_TOPIC = "/motion/control/neck_joint_state"
 NECK_COMMAND_TOPIC = "/motion/control/neck_joint_command"
+#: motion_player's neck input, which Agibot's assistant moves the head on.
+#: The motion controller ignored NECK_COMMAND_TOPIC in MOTION (2026-12-18).
+PLAYER_NECK_COMMAND_TOPIC = "/motion/player/neck_joint_command"
+#: The planner's arm input (joint_msgs/JointCommand), which Agibot's teleop
+#: drives the arms on in MOTION ("in place upper body"). The motion
+#: controller ignored ARM_COMMAND_TOPIC in MOTION (2026-12-18).
+PNC_ARM_COMMAND_TOPIC = "/motion/control/pnc/arm_joint_command"
+#: Nm/rad and Nm s/rad by arm joint, in ARM_SDK_NAMES order: Agibot's teleop
+#: preset (config/teleop_avatar/em_aimrt_teleop_avatar.yaml,
+#: in_place_arm_joint_kp and _kd, on the HDU).
+PNC_ARM_STIFFNESS = (112.57, 147.88, 117.0, 143.0, 40.31, 10.0, 8.75) * 2
+PNC_ARM_DAMPING = (3.05, 3.52, 6.1, 5.0, 2.71, 0.95, 0.93) * 2
 #: ASSUMPTION: the legged odometry, not ``torso_odometry``, is the base's
 #: pose in the frame the walking twist moves it in.
 #: Observed on the robot in PASSIVE: neither publishes live; each has only a
@@ -159,8 +171,15 @@ class FakeTransport(A3Transport):
 class RclpyTransport(A3Transport):
     """The A3's motion controller, through its ROS 2 topics on the HDU."""
 
-    def __init__(self, read_only: bool, zero_stamp: bool = False):
+    def __init__(
+        self, read_only: bool, zero_stamp: bool = False, neck_topic: str = NECK_COMMAND_TOPIC, pnc_arms: bool = False,
+    ):
         self.read_only = read_only
+        #: Send the arms to the planner (PNC_ARM_COMMAND_TOPIC) with Agibot's
+        #: stiffness and damping, not to the motion controller's JointState topic.
+        self.pnc_arms = pnc_arms
+        #: Where the neck commands go: the motion controller's topic, or motion_player's.
+        self.neck_topic = neck_topic
         #: Leave the arm and neck commands' stamp at 0. ASSUMPTION, an
         #: untested fallback, to try if the robot ignores stamped arm and
         #: neck commands: the X2's motion controller dropped a command
@@ -206,8 +225,13 @@ class RclpyTransport(A3Transport):
             # arm, neck and locomotion commands best effort + volatile, which a
             # best-effort volatile publisher matches.
             command = ros.qos(reliable=False)
-            self._arm_publisher = node.create_publisher(JointStateMsg, ARM_COMMAND_TOPIC, command)
-            self._neck_publisher = node.create_publisher(JointStateMsg, NECK_COMMAND_TOPIC, command)
+            if self.pnc_arms:
+                from joint_msgs.msg import JointCommand
+
+                self._arm_publisher = node.create_publisher(JointCommand, PNC_ARM_COMMAND_TOPIC, command)
+            else:
+                self._arm_publisher = node.create_publisher(JointStateMsg, ARM_COMMAND_TOPIC, command)
+            self._neck_publisher = node.create_publisher(JointStateMsg, self.neck_topic, command)
             # Observed on the robot: locomotion_velocity already has two other
             # publishers (Agibot's skill and planning nodes); walking commands
             # share the topic with them.
@@ -235,7 +259,10 @@ class RclpyTransport(A3Transport):
 
     def send_arms(self, positions) -> None:
         self._check_writable()
-        self._arm_publisher.publish(_joint_command(ARM_SDK_NAMES, positions, self.zero_stamp))
+        if self.pnc_arms:
+            self._arm_publisher.publish(_pnc_arm_command(positions, self.zero_stamp))
+        else:
+            self._arm_publisher.publish(_joint_command(ARM_SDK_NAMES, positions, self.zero_stamp))
 
     def send_neck(self, positions) -> None:
         self._check_writable()
@@ -325,11 +352,31 @@ def _joint_command(names: tuple[str, ...], positions: Sequence[float], zero_stam
     return msg
 
 
+def _pnc_arm_command(positions: Sequence[float], zero_stamp: bool):
+    """The 14 arm joints as the planner takes them: position, zero velocity and effort, Agibot's gains."""
+    from joint_msgs.msg import Command, JointCommand
+
+    from solarian_agibot_a3.common import ros
+
+    msg = JointCommand()
+    if not zero_stamp:
+        msg.header.stamp = ros.now_msg()
+    msg.joints = [
+        Command(name=name, position=float(position), velocity=0.0, effort=0.0, stiffness=kp, damping=kd)
+        for name, position, kp, kd in zip(ARM_SDK_NAMES, positions, PNC_ARM_STIFFNESS, PNC_ARM_DAMPING, strict=True)
+    ]
+    return msg
+
+
 #: The ROS 2 transports by name, with the ``RclpyTransport`` options each sets.
 ROS2_TRANSPORTS = {
     "ros2": {"read_only": False},
     "ros2_stamp0": {"read_only": False, "zero_stamp": True},
     "ros2_read_only": {"read_only": True},
+    # ASSUMPTION, a test: the neck through motion_player, as Agibot's assistant moves it.
+    "ros2_player_neck": {"read_only": False, "neck_topic": PLAYER_NECK_COMMAND_TOPIC},
+    # ASSUMPTION, a test: the arms through the planner, as Agibot's teleop moves them, and the neck as above.
+    "ros2_pnc": {"read_only": False, "neck_topic": PLAYER_NECK_COMMAND_TOPIC, "pnc_arms": True},
 }
 TRANSPORTS = (*ROS2_TRANSPORTS, "fake")
 

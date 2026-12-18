@@ -20,10 +20,13 @@ Every A3 bus in the robot process attaches to one bridge
   twist asked while the robot is not handed over, since the bridge cannot
   tell a trajectory's next sample, or the base's ramping twist, from a new
   request;
-- stops Agibot's ``motion_player`` app before the first arm or neck command,
+- with ``stop_motion_player`` (off on the A3, see :data:`STOP_MOTION_PLAYER`),
+  stops Agibot's ``motion_player`` app before the first arm or neck command,
   since it commands them too, and restarts it once Solarian no longer
   commands them: no group held, a takeover, close, or interpreter exit.
-  Walking does not need it stopped;
+  Without it, a group is published only once its module asked to move, and
+  then without a pause, so motion_player does not take it back. Walking
+  does not need it stopped;
 - publishes the arms' and neck's targets at 100 Hz, low-passed and
   rate-limited, starting from where the joints are;
 - streams the walking twist while there is one, and zeros for a second after,
@@ -106,6 +109,13 @@ STOP_STREAM_S = 1.0
 ODOMETRY_MAX_AGE_S = 0.5
 #: s between attempts to stop or restart motion_player after one failed.
 PLAYER_RETRY_S = 2.0
+#: Whether the bridge stops motion_player before commanding the arms and
+#: neck. Off on the A3: motion_player runs on the MDU (Agibot's
+#: deployment.yaml, ``processor: mdu``), and the HDU's app manager answers
+#: ``unknown_app_name`` for it. Agibot's own assistant moves the head by
+#: publishing without a pause instead, so motion_player does not reset it,
+#: which the bridge does at 100 Hz while it commands a group.
+STOP_MOTION_PLAYER = False
 #: What a normalized 1.0 means: forward and lateral m/s, angular rad/s.
 #: ASSUMPTION: a conservative placeholder until measured on the robot.
 VELOCITY_FULL_SCALE = np.array([1.0, 0.5, 1.0])
@@ -127,11 +137,14 @@ class A3Bridge(PeriodicBridge):
     period_s = 0.01
     thread_name = "a3-bridge"
 
-    def __init__(self, transport: A3Transport, rpc):
+    def __init__(self, transport: A3Transport, rpc, stop_motion_player: bool | None = None):
         super().__init__()
         self.transport = transport
         #: Has ``stop_motion_player()`` and ``start_motion_player()``.
         self.rpc = rpc
+        #: Whether motion_player is stopped before the arms and neck are
+        #: commanded (see :data:`STOP_MOTION_PLAYER`); without it no RPC is made.
+        self.stop_motion_player = STOP_MOTION_PLAYER if stop_motion_player is None else stop_motion_player
         self._lock = threading.Lock()
         self.watch = OperatorWatch("A3", MOTION)
         self.twist = TwistStream(TWIST_TIMEOUT_S, STOP_STREAM_S)
@@ -150,6 +163,9 @@ class A3Bridge(PeriodicBridge):
         #: published for it (None until it is published).
         self._targets: dict[str, np.ndarray | None] = dict.fromkeys(GROUP_IDS)
         self._sent: dict[str, np.ndarray | None] = dict.fromkeys(GROUP_IDS)
+        #: rad, by arm: where an arm not commanded is held while the other is,
+        #: fixed when that started (see _upper_body).
+        self._still_arm: dict[str, np.ndarray | None] = {"left_arm": None, "right_arm": None}
         #: Groups whose module holds them; a released group is not commanded.
         self._held: set[str] = set()
         #: rad, by group: the target dropped by the last reset, which its
@@ -374,15 +390,16 @@ class A3Bridge(PeriodicBridge):
                 self.warn_not_handed_over()
             if can_command and moved:
                 self._upper_body_wanted = True
-            if not read_only:
+            if not read_only and self.stop_motion_player:
                 # In a gap motion_player is neither stopped nor restarted.
                 self._keep_motion_player(
                     now,
                     stopped=can_command and self._upper_body_wanted,
                     keep=(can_command or gap) and bool(self._held),
                 )
+            ready = self.player_stopped if self.stop_motion_player else self._upper_body_wanted
             arms_out, neck_out = None, None
-            if can_command and self.player_stopped:
+            if can_command and ready:
                 arms_out, neck_out = self._upper_body(_fresh(arms, now), _fresh(neck, now), dt)
             else:
                 self._sent = dict.fromkeys(GROUP_IDS)
@@ -413,6 +430,7 @@ class A3Bridge(PeriodicBridge):
         }
         self._targets = dict.fromkeys(GROUP_IDS)
         self._sent = dict.fromkeys(GROUP_IDS)
+        self._still_arm = dict.fromkeys(self._still_arm)
         self._moved.clear()
         self._twist_wanted = False
         self._upper_body_wanted = False
@@ -439,7 +457,23 @@ class A3Bridge(PeriodicBridge):
             else:
                 arms_out[list(indices)] = sent
                 arms_commanded = True
-        return (arms_out if arms_commanded else None), neck_out
+        if not arms_commanded:
+            self._still_arm = dict.fromkeys(self._still_arm)
+            return None, neck_out
+        for group in self._still_arm:
+            if self._sent[group] is not None:
+                self._still_arm[group] = None
+                continue
+            # The arm message carries both arms. The one not commanded is held
+            # where it stood when the other started, not where it stands now:
+            # a target that follows the measured joints lets the arm sag
+            # under gravity, each sample a little lower (2026-12-18, 0.27 rad
+            # in 4 s on the left elbow).
+            indices = list(GROUP_IDS[group])
+            if self._still_arm[group] is None:
+                self._still_arm[group] = arms_out[indices].copy()
+            arms_out[indices] = self._still_arm[group]
+        return arms_out, neck_out
 
     # ---- motion_player ----------------------------------------------------------
     def _keep_motion_player(self, now: float, stopped: bool, keep: bool) -> None:
