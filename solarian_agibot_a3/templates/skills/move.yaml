@@ -4,8 +4,10 @@
 # Joint values are normalized [-100, 100] over each joint's limits in the A3
 # model (solarian-agibot-a3's models are the reference; 0 is mid-range, not
 # 0 rad), and the left arm's values mirror the right's. A pose's description
-# is what the agent's planner reads when it picks one. present, point_forward
-# and raise_arm were fitted by hand so the arm points where they say.
+# is what the agent's planner reads when it picks one. rest is the stance the
+# A3 stands in when it enters MOTION, measured on both arms; present,
+# point_forward and raise_arm were fitted by hand so the arm points where they
+# say.
 #
 # Bind MoveSkill with {"arm": "right_arm"}, {"arm": "left_arm"} or
 # {"arm": "head"}; each lists the poses that name its module.
@@ -16,8 +18,8 @@ max_delta_m: 0.10
 poses:
     rest:
         description: Arms relaxed at the sides.
-        right_arm: {shoulder_pitch: 13.4, shoulder_roll: 80.3, shoulder_yaw: 0.0, elbow: 1.3, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
-        left_arm: {shoulder_pitch: 13.4, shoulder_roll: -80.3, shoulder_yaw: 0.0, elbow: 1.3, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
+        right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
+        left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
     hand_up:
         description: Hand raised beside the head, palm out, as if to say hello.
         right_arm: {shoulder_pitch: 0.0, shoulder_roll: -18.0, shoulder_yaw: -56.2, elbow: -23.8, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
