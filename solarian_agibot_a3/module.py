@@ -113,6 +113,17 @@ class A3ArmModule(_HandedOverJointMoves, ArmModule):
             self._pose_commanded = False
         super()._ensure_pose_interpolator(t_now)
 
+    def servoJ(self, q, duration: float = 0.1, t_now: float | None = None) -> None:
+        # The base class follows a streamed target at any speed; these arms
+        # move near people, so a target is never reached faster than
+        # max_joint_speed (a streamed gesture then lags rather than speeds).
+        t = float(t_now if t_now is not None else time.monotonic())
+        if self.cfg.max_joint_speed is not None:
+            current = self._read_joints_rad() if self._joint_interp is None else self._joint_interp(t)
+            far = float(np.max(np.abs(np.asarray(q, dtype=np.float64).reshape(-1) - current)))
+            duration = max(float(duration), far / float(self.cfg.max_joint_speed))
+        super().servoJ(q, duration=duration, t_now=t)
+
     def _write_pose(self, pose: np.ndarray) -> None:
         pose = np.asarray(pose, dtype=np.float64).reshape(-1)
         self._pose_commanded = self._pose_commanded or len(self.interp.times) > 1

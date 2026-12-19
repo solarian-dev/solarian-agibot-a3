@@ -295,6 +295,25 @@ def test_published_joints_move_no_faster_than_the_modules_joint_speed(a3):
     assert np.max(np.abs(np.diff(elbow))) <= MAX_JOINT_SPEED * 2 * A3Bridge.period_s + 1e-9
 
 
+def test_a_streamed_target_is_followed_no_faster_than_the_modules_joint_speed(a3):
+    left = a3.modules["left_arm"]
+    target = {**dict.fromkeys(ARM_JOINTS, 0.0), "elbow": 60.0}
+
+    def servo():
+        action = ArmAction(action_type=ActionType.SERVO_J, data={j: {"value": v} for j, v in target.items()})
+        assert left._dispatch_action(action, time.monotonic())
+
+    a3.run(2.5, during=servo)
+
+    elbow = np.array([arms[3] for arms in a3.robot.arm_commands])
+    at = np.array(a3.arm_times)
+    assert elbow[-1] == pytest.approx(radians(left, {"elbow": 60.0})[3], abs=0.01)
+    window = at >= at[0] + 0.1
+    later = np.searchsorted(at, at[window] - 0.1)
+    speeds = np.abs(elbow[window] - elbow[later]) / (at[window] - at[later])
+    assert speeds.max() <= SEEDED_JOINT_SPEED * 1.15
+
+
 @pytest.mark.parametrize("action", ["PD_STAND", "PASSIVE", None])
 def test_nothing_is_commanded_outside_motion(a3, action):
     a3.robot.action = action

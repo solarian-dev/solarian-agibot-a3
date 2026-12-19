@@ -71,10 +71,12 @@ class MyA3(Robot):
 from `solarian_agibot_a3/templates/`. Joint values are normalized, -100 to
 100 across each joint's limits in the models, which the bus also uses on the
 robot. It also seeds `conf/skills/move.yaml` (arm and head poses for
-`MoveSkill`, from solarian-move) and `conf/skills/gesture.yaml` (the X2's
-gestures converted to the A3's joints, for `GestureSkill`, from
-solarian-agibot). At the seeded arm and head speed limits most gestures are
-cut short; `gesture.yaml` says which limits play them whole.
+`MoveSkill`, from solarian-move) and `conf/skills/gesture.yaml` (gestures
+for `GestureSkill`, from solarian-agibot). The arms stream each gesture as
+one smooth path, timed within the seeded 0.8 rad/s arm limit, and the
+forearm and wrist trail the shoulder; `A3ArmModule` never follows a streamed
+target faster than `max_joint_speed`. The head's nods and shakes need the
+faster head limits `gesture.yaml` names.
 
 A camera's sensor `source` picks its topic. `dual_h265` decodes
 `/hal/head_front_dual_fisheye_camera/h265`, both front fisheyes stacked in
