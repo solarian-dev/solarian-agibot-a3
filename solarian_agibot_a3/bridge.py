@@ -56,14 +56,14 @@ import time
 
 import numpy as np
 
-from solarian_agibot_a3.common.bridge import (
+from solarian_agibot.bridge import (
     BridgeRegistry,
     PeriodicBridge,
     TwistStream,
     integrate_odometry,
     smooth_toward,
 )
-from solarian_agibot_a3.common.operator import OperatorWatch
+from solarian_agibot.operator import OperatorWatch
 from solarian_agibot_a3.rpc import A3Rpc, FakeRpc, RpcRefused
 from solarian_agibot_a3.transport import ROS2_TRANSPORTS, A3Transport, FakeTransport, JointState, make_transport
 
@@ -558,6 +558,7 @@ REGISTRY = BridgeRegistry(
     "/tmp/solarian-a3-bridge.lock",
     locked_transports=frozenset(ROS2_TRANSPORTS),
     exclusive_transports=frozenset(name for name, options in ROS2_TRANSPORTS.items() if not options["read_only"]),
+    transport_hint="the deployment's a3_transport",
 )
 attach = REGISTRY.attach
 detach = REGISTRY.detach

@@ -88,12 +88,21 @@ computer; the motion computer (MDU) is never addressed.
 
 ## Shared plumbing
 
-`solarian_agibot_a3/common/` is a deliberate copy of solarian-agibot-x2's
-plumbing (ROS node, bridge base, bus, actuator, operator, audio, echo,
-camera), kept because this plugin depends on solarian-agibot 0.1.0, which
-does not have it. A fix in one copy may apply to the other.
+The plumbing under the modules (ROS node, bridge base, bus, actuator,
+operator, audio, echo, camera) is solarian-agibot's, from 0.3.0; its tests
+are there too. solarian-agibot-x2 still has its own copy until it is moved
+onto solarian-agibot and tested on the X2, so a fix in one may apply to the
+other.
 
 ## Cameras
+
+- `head_camera` reads `source: nv12`, `/hal/head_front_left_fisheye_camera/nv12`
+  (608x416 at 5 fps, published without enabling). Not `dual_h265` by default:
+  `mppvideodec` decoded the 2400x3616 stream at 18-28 fps, the stream being
+  25, so its backlog hit `MAX_BACKLOG_BYTES`, units were dropped, and reads
+  were black until the next keyframe (2.4 s apart; 270 of 343 reads black in
+  a standalone run, 2026-12-22). No decoder option (DMA output, AFBC,
+  crop and scale) was faster.
 
 - `source: image` subscribes raw and deserializes only the frame read: a
   6.4 MB frame per message on the one executor thread delays the joint
@@ -109,6 +118,13 @@ does not have it. A fix in one copy may apply to the other.
   units arrive in bursts.
 - Never keep a decoded frame past the read that used it: a GstSample holds
   one of mppvideodec's pool buffers until released.
+- Read a decoded frame in place (`_MappedBuffer`, ctypes on libgstreamer).
+  The HDU has no gst-python overrides, so PyGObject's `MapInfo.data` copies
+  the 13 MB picture (7.6 ms) holding the GIL: in py-spy (`py-spy top --pid
+  <robot pid> --gil`) it was 25 % of the robot process's GIL time, and the
+  voice's output and microphone threads broke up waiting for it
+  (2026-12-22). `test_a_decoded_picture_is_read_in_place_where_gstreamer_runs`
+  checks it on the HDU.
 - PyAV decoding every frame costs about 2 cores on the HDU: the software
   fallback decodes keyframes only. Keep it that way.
 - The dual eye split (each eye in the top 1800 rows of its half of 3616) is
@@ -123,7 +139,7 @@ does not have it. A fix in one copy may apply to the other.
   capture-pipe chunks do not help; they only add latency.
 - Recommended: `auto_gain_control: true` with `webrtc`, noise suppression,
   `highpass_hz: 150` and mic 2. Offline, on a recording through
-  `common/echo.py`'s `make_capture_pipeline`, the person went from about
+  `solarian_agibot.echo`'s `make_capture_pipeline`, the person went from about
   -41 to -16 dBFS active level and the robot's echo stayed about -65 dBFS,
   2-5 % webrtcvad. ASSUMPTION: untested live. The echo rises before the
   canceller converges (first ~2 s), and the gain raises wind and noise.

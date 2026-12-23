@@ -14,7 +14,7 @@ cv2 = pytest.importorskip("cv2")
 from solarian.core.data import ImageData
 from solarian.core.execution import ExecutionMode
 
-from solarian_agibot_a3.common.camera import LatestFrame
+from solarian_agibot.camera import LatestFrame
 from solarian_agibot_a3.transport import TRANSPORTS
 from solarian_agibot_a3.camera import A3CameraBus, A3CameraModule, RawImage, decode, unpack
 
@@ -150,7 +150,7 @@ class Node:
 
 @pytest.mark.parametrize("transport", TRANSPORTS)
 def test_connecting_and_reading_the_camera_calls_no_rpc(monkeypatch, transport):
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     from solarian_agibot_a3 import rpc as rpc_module
 
@@ -173,6 +173,32 @@ def test_connecting_and_reading_the_camera_calls_no_rpc(monkeypatch, transport):
     bus.read(ImageData, ["camera"])
     bus.disconnect()
     assert calls == []
+
+
+def test_the_nv12_source_reads_the_cameras_scaled_down_topic(monkeypatch):
+    monkeypatch.setattr("solarian.core.optical_remap.finish_camera_frame", lambda frame, cfg: frame)
+    from solarian_agibot import ros
+
+    node = Node()
+    monkeypatch.setattr(ros, "shared_node", lambda: node)
+    monkeypatch.setattr(ros, "qos", lambda **kwargs: kwargs)
+    monkeypatch.setitem(sys.modules, "sensor_msgs", types.ModuleType("sensor_msgs"))
+    monkeypatch.setitem(sys.modules, "sensor_msgs.msg", types.SimpleNamespace(Image=object))
+    nv12 = cv2.cvtColor(BGR, cv2.COLOR_BGR2YUV_I420)
+    # I420 to NV12: the U and V planes interleaved.
+    chroma = nv12[6:].reshape(2, -1)
+    u, v = chroma[0], chroma[1]
+    planes = np.concatenate([nv12[:6].reshape(-1), np.stack([u, v], axis=1).reshape(-1)])
+    monkeypatch.setattr("solarian_agibot_a3.camera.unpack", lambda raw: RawImage("nv12", 6, 8, 8, raw))
+
+    bus = camera_bus("ros2_read_only:head_front_left_fisheye_camera", width=8, height=6, source="nv12")
+    bus.connect()
+    assert node.topic == "/hal/head_front_left_fisheye_camera/nv12" and node.raw
+    node.callback(planes.tobytes())
+    frame = bus.read(ImageData, ["camera"])["camera"]
+    frame = getattr(frame, "value", frame)
+    assert np.abs(frame.astype(int) - BGR).max() < 40, "blue above red, as sent"
+    bus.disconnect()
 
 
 def test_a_serialized_image_unpacks_to_its_payload():

@@ -100,6 +100,62 @@ def test_the_pipeline_decodes_in_hardware_and_keeps_only_the_newest_picture():
     assert "max-buffers=1 drop=true" in h265.GST_PIPELINE and "sync=false" in h265.GST_PIPELINE
 
 
+class FakeGstBuffer:
+    """A buffer only PyGObject's map reads: its hash is no GstBuffer pointer."""
+
+    def __init__(self, data: bytes):
+        self.data, self.mapped = data, 0
+
+    def get_size(self):
+        return len(self.data)
+
+    def map(self, flags):
+        self.mapped += 1
+        return True, types.SimpleNamespace(data=self.data)
+
+    def unmap(self, info):
+        self.mapped -= 1
+
+
+@pytest.mark.parametrize("ctypes_loads", [True, False])
+def test_a_buffer_ctypes_cannot_vouch_for_is_read_through_pygobject(monkeypatch, ctypes_loads):
+    lib = types.SimpleNamespace(gst_buffer_get_size=lambda pointer: -1)
+    monkeypatch.setattr(h265, "_libgstreamer", lambda: lib if ctypes_loads else None)
+    buffer = FakeGstBuffer(b"\x01\x02\x03")
+    sample = types.SimpleNamespace(get_buffer=lambda: buffer)
+    gst = types.SimpleNamespace(MapFlags=types.SimpleNamespace(READ=1))
+    with h265._MappedBuffer(sample, gst) as data:
+        assert bytes(data) == b"\x01\x02\x03" and buffer.mapped == 1
+    assert buffer.mapped == 0
+
+
+def test_a_decoded_picture_is_read_in_place_where_gstreamer_runs():
+    gi = pytest.importorskip("gi")
+    try:
+        gi.require_version("Gst", "1.0")
+        from gi.repository import Gst
+    except (ImportError, ValueError):
+        pytest.skip("no GStreamer for Python")
+    if h265._libgstreamer() is None:
+        pytest.skip("no libgstreamer for ctypes")
+    Gst.init(None)
+    pipeline = Gst.parse_launch(
+        "videotestsrc num-buffers=1 pattern=ball ! video/x-raw,format=NV12,width=64,height=32 ! appsink name=sink"
+    )
+    pipeline.set_state(Gst.State.PLAYING)
+    try:
+        sample = pipeline.get_by_name("sink").emit("pull-sample")
+        ok, info = sample.get_buffer().map(Gst.MapFlags.READ)
+        expected = bytes(info.data)
+        sample.get_buffer().unmap(info)
+        mapped = h265._MappedBuffer(sample, Gst)
+        with mapped as data:
+            assert mapped._pointer is not None, "mapped through ctypes, not copied by PyGObject"
+            assert bytes(data) == expected
+    finally:
+        pipeline.set_state(Gst.State.NULL)
+
+
 def fake_gi(monkeypatch, elements):
     gst = types.SimpleNamespace(init=lambda argv: None)
     gst.ElementFactory = types.SimpleNamespace(find=lambda name: object() if name in elements else None)
@@ -170,7 +226,7 @@ def video(data, sec=100, nanosec=0):
 @pytest.fixture
 def dual(monkeypatch):
     """A dual_h265 bus on a fake ROS node, whose decoder ``dual.decoder`` is a FakeDecoder."""
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     monkeypatch.setattr("solarian.core.optical_remap.finish_camera_frame", lambda frame, cfg: frame)
     node = Node()
@@ -357,7 +413,7 @@ def test_a_disconnected_dual_camera_stops_its_decoder_and_ignores_frames(dual):
 
 
 def test_without_a_decoder_the_dual_camera_subscribes_to_nothing_and_reads_black(monkeypatch, caplog):
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     monkeypatch.setattr("solarian.core.optical_remap.finish_camera_frame", lambda frame, cfg: frame)
     node = Node()

@@ -7,7 +7,7 @@ import types
 import numpy as np
 import pytest
 
-from solarian_agibot_a3.common import ros
+from solarian_agibot import ros
 from solarian_agibot_a3 import ARM_JOINTS, ARM_SDK_NAMES, NECK_SDK_NAMES, proto
 from solarian_agibot_a3.transport import (
     ARM_COMMAND_TOPIC,

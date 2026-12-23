@@ -13,9 +13,10 @@ license-files = ["LICENSE", "NOTICE", "solarian_agibot_a3/assets/LICENSE-a3-mode
 requires-python = ">=3.10"
 dependencies = [
     "solarian>=0.10.0",
-    # The walking base, its actions and events, and the skills; the plumbing
-    # under the modules is in solarian_agibot_a3.common.
-    "solarian-agibot>=0.1.0",
+    # The walking base, its actions and events, the skills, and the plumbing
+    # under the modules (ros, bridge, bus, actuator, operator, audio, echo,
+    # camera).
+    "solarian-agibot>=0.3.0",
     "numpy",
     "pydantic>=2",
 ]
@@ -29,8 +30,8 @@ dependencies = [
 hardware = ["solarian[sim]"]
 # The robot's microphones and speaker for solarian-voice.
 voice = ["solarian-voice>=0.1.0"]
-# WebRTC's echo cancellation for the raw microphones (solarian_agibot_a3.common.echo).
-aec = ["livekit>=1.3,<2"]
+# WebRTC's echo cancellation for the raw microphones (solarian_agibot.echo).
+aec = ["solarian-agibot[aec]>=0.3.0"]
 # solarian[sim] brings MuJoCo and mink, which the arms' IK needs in the tests.
 dev = ["pytest", "solarian[sim]", "tomli; python_version < '3.11'", "solarian-voice>=0.1.0", "livekit>=1.3,<2"]
 

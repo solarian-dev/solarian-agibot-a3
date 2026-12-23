@@ -1,6 +1,6 @@
 """The A3's joints and base axes, as Solarian actuators on the A3 bus."""
 
-from solarian_agibot_a3.common.actuator import AgibotBaseAxis, AgibotJoint
+from solarian_agibot.actuator import AgibotBaseAxis, AgibotJoint
 from solarian_agibot_a3.bus import A3Bus
 
 

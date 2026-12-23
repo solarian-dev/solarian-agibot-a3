@@ -1,49 +1,44 @@
 # Default configuration for A3CameraModule: the head camera the agent sees,
-# the left eye of the front stereo pair, from its H.265 stream.
+# the left eye of the front stereo pair, as the robot scales it down.
 #
 # One of three camera configs `solarian install` copies to conf/modules/, one
 # per module, each on or off with `enabled`:
-#   head_camera.yaml           dual_h265, left eye   enabled (the cheapest)
+#   head_camera.yaml           nv12, left fisheye    enabled (the cheapest)
 #   left_fisheye_camera.yaml   image, left fisheye   disabled
 #   right_fisheye_camera.yaml  image, right fisheye  disabled
 # A disabled module subscribes to and decodes nothing. Declare each enabled
 # one on the robot (`head_camera = A3CameraModule()`), with its entries in the
 # Observation and Action.
 #
-# On the robot the topics publish only after a person enables them (the SDK's
-# EnableCameraImgTopic, both front fisheyes at once, reset by a reboot);
-# Solarian never does. In sim, the `head_cam` MuJoCo camera the project
+# On the robot the full-size image topics publish only after a person enables
+# them (the SDK's EnableCameraImgTopic, both front fisheyes at once, reset by
+# a reboot); Solarian never does. In sim, the `head_cam` MuJoCo camera the project
 # mounts on the head model's `camera` site. On the fake transport it sees black.
 #
 # The port is `<transport>:<camera>`, the camera being its name under /hal/;
 # the deployment's camera_port_head_camera can name another.
 enabled: true
-camera_port: ${oc.select:deployment.a3_transport,ros2_read_only}:${oc.select:deployment.camera_port_head_camera,head_front_dual_fisheye_camera}
-# 10 Hz: the agent and the dashboard need no more. The stream comes at 25 fps
-# (measured; Agibot's config says 30) and is decoded whole; a read crops,
-# shrinks and converts one eye.
+camera_port: ${oc.select:deployment.a3_transport,ros2_read_only}:${oc.select:deployment.camera_port_head_camera,head_front_left_fisheye_camera}
+# The topic's own rate: it publishes 5 frames a second.
 frequency: 10
 sensors:
   camera:
     port: ${camera_port}
-    # /hal/<camera>/h265: both eyes stacked in one H.265 picture, decoded by
-    # the HDU's hardware (GStreamer mppvideodec). The cheapest of the three,
-    # measured on the HDU: the robot process took 1.03 cores with no camera,
-    # +0.44 with this one, +0.60 with either raw fisheye. Frames 47 ms old on
-    # average when read (98.7 ms at most).
-    # Without mppvideodec it decodes keyframes only in software (PyAV, one
-    # picture every ~2.4 s), or sends black.
-    source: dual_h265
-    # left, right, or both side by side (give it twice the width).
-    eye: left
+    # /hal/<camera>/nv12: the whole fisheye view at 608x416, 380 kB of NV12 a
+    # frame, nothing to decode (measured 2026-12-22, published without anyone
+    # enabling it). Not dual_h265: the HDU's hardware decoder only just keeps
+    # up with that 2400x3616 stream at 25 fps (measured 18-28 fps), so it fell
+    # behind, dropped frames, and the camera sent black until the next
+    # keyframe, 2.4 s apart.
+    source: nv12
     # s between log lines of its rates and frame ages; 0 logs none.
     report_every_s: 0
-    fps: 10
-    # An eye is 2400x1800, 4:3.
-    width: 640
-    height: 480
-    resize_width: 640
-    resize_height: 480
+    fps: 5
+    # The topic's size, not stretched to 4:3.
+    width: 608
+    height: 416
+    resize_width: 608
+    resize_height: 416
     rotation: 0
     channels: 3
     color_mode: rgb

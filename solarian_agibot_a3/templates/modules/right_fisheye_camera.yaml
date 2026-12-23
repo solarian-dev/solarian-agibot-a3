@@ -1,7 +1,8 @@
 # A3CameraModule on the raw image of the head's front-right fisheye.
-# Disabled: head_camera.yaml's H.265 stream is the cheaper way to see. Set
-# enabled: true to read this one (and declare the module on the robot, with
-# its Observation and Action entries); see head_camera.yaml.
+# Disabled: head_camera.yaml's scaled-down stream of the left fisheye is the
+# cheaper way to see. Set enabled: true to read this one (and declare the
+# module on the robot, with its Observation and Action entries); see
+# head_camera.yaml.
 #
 # /hal/<camera>/image publishes only after a person enables it (the SDK's
 # EnableCameraImgTopic); Solarian never does. In sim, the `head_cam` MuJoCo

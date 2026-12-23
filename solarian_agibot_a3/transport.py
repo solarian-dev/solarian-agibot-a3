@@ -200,7 +200,7 @@ class RclpyTransport(A3Transport):
         from ros2_plugin_proto.msg import RosMsgWrapper
         from sensor_msgs.msg import JointState as JointStateMsg
 
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
         from solarian_agibot_a3.proto import ACTION_INFO_TOPIC, LOCOMOTION_TOPIC
 
         # Kept once made, across reopens: see ros.shared_node.
@@ -342,7 +342,7 @@ class RclpyTransport(A3Transport):
 def _joint_command(names: tuple[str, ...], positions: Sequence[float], zero_stamp: bool):
     from sensor_msgs.msg import JointState as JointStateMsg
 
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     msg = JointStateMsg()
     if not zero_stamp:
@@ -356,7 +356,7 @@ def _pnc_arm_command(positions: Sequence[float], zero_stamp: bool):
     """The 14 arm joints as the planner takes them: position, zero velocity and effort, Agibot's gains."""
     from joint_msgs.msg import Command, JointCommand
 
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     msg = JointCommand()
     if not zero_stamp:

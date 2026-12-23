@@ -15,7 +15,7 @@ from solarian.core.execution import ExecutionMode
 from solarian.core.ik import CartesianIKActuator, MinkIK
 from solarian.core.ik.bus import IKActuatorBus
 from solarian_agibot.base import AgibotBaseModule
-from solarian_agibot_a3.common.operator import OperatorEvents
+from solarian_agibot.operator import OperatorEvents
 from solarian_agibot_a3 import (
     A3_HEAD_MJCF,
     A3_LEFT_ARM_MJCF,

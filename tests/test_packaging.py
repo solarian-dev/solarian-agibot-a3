@@ -107,25 +107,25 @@ def test_joint_templates_name_the_sdk_ids_and_the_sim_joints_and_read_only_by_de
     assert cfg["max_joint_speed"] <= 1.0 and cfg["frequency"] <= 50
 
 
-@pytest.mark.parametrize(("name", "camera", "source", "eye", "enabled"), [
-    # Only the cheapest is on: one camera for the agent.
-    ("head_camera", "head_front_dual_fisheye_camera", "dual_h265", "left", True),
-    ("left_fisheye_camera", "head_front_left_fisheye_camera", "image", None, False),
-    ("right_fisheye_camera", "head_front_right_fisheye_camera", "image", None, False),
+@pytest.mark.parametrize(("name", "camera", "source", "size", "enabled"), [
+    # Only the cheapest is on: one camera for the agent, at its topic's size.
+    ("head_camera", "head_front_left_fisheye_camera", "nv12", (608, 416), True),
+    ("left_fisheye_camera", "head_front_left_fisheye_camera", "image", (640, 480), False),
+    ("right_fisheye_camera", "head_front_right_fisheye_camera", "image", (640, 480), False),
 ])
 def test_the_camera_templates_read_read_only_render_head_cam_in_sim_and_only_one_is_on(
-    name, camera, source, eye, enabled
+    name, camera, source, size, enabled
 ):
     from solarian_agibot_a3.camera import A3CameraConfig
 
     cfg = load_template(name, {})
     sensor = cfg["sensors"]["camera"]
     assert sensor["port"] == f"ros2_read_only:{camera}"
-    assert (sensor["source"], sensor.get("eye"), cfg["enabled"]) == (source, eye, enabled)
-    assert (sensor["width"], sensor["height"]) == (640, 480)
+    assert (sensor["source"], sensor.get("eye"), cfg["enabled"]) == (source, None, enabled)
+    assert (sensor["width"], sensor["height"]) == size
     assert sensor["sim"]["camera"] == "head_cam"
     parsed = A3CameraConfig.model_validate(cfg).sensors["camera"]
-    assert (parsed.source, parsed.eye, parsed.report_every_s) == (source, eye, 0)
+    assert (parsed.source, parsed.eye, parsed.report_every_s) == (source, None, 0)
     assert load_template(name, {"a3_transport": "fake", f"camera_port_{name}": "x"})["sensors"]["camera"]["port"] == "fake:x"
 
 

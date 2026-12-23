@@ -83,8 +83,12 @@ A camera's sensor `source` picks its topic. `dual_h265` decodes
 one H.265 picture, with GStreamer's `mppvideodec` (the HDU's hardware
 decoder; without it, PyAV decodes keyframes only, or the camera sends black),
 and `eye` picks `left`, `right` or `both` side by side. `image` reads a
-camera's raw NV12 `/hal/<camera>/image` (2368x1800, 6.4 MB a frame). The
-seeded `head_camera` is the dual stream's left eye, enabled;
+camera's raw NV12 `/hal/<camera>/image` (2368x1800, 6.4 MB a frame), and
+`nv12` its `/hal/<camera>/nv12`, the same view scaled down by the robot
+(608x416 at 5 fps, 380 kB a frame, nothing to decode). The seeded
+`head_camera` is the left fisheye's `nv12`, enabled: the hardware decoder only
+just keeps up with the 2400x3616 dual stream at 25 fps, and when it falls
+behind the camera sends black until the next keyframe, 2.4 s apart.
 `left_fisheye_camera` and `right_fisheye_camera` read the raw images and are
 disabled (`enabled: false`): a disabled module subscribes to and decodes
 nothing. Pick cameras with `enabled`, one `A3CameraModule` per yaml, not by
@@ -213,7 +217,7 @@ The seeded configs read these deployment keys, each with a default:
 | Key | Default | Read by |
 | --- | --- | --- |
 | `a3_transport` | `ros2_read_only` | every module |
-| `camera_port_head_camera` | `head_front_dual_fisheye_camera` | `head_camera.yaml` |
+| `camera_port_head_camera` | `head_front_left_fisheye_camera` | `head_camera.yaml` |
 | `camera_port_left_fisheye_camera` | `head_front_left_fisheye_camera` | `left_fisheye_camera.yaml` |
 | `camera_port_right_fisheye_camera` | `head_front_right_fisheye_camera` | `right_fisheye_camera.yaml` |
 
@@ -234,6 +238,14 @@ every A3 bus in the process shares one bridge (`solarian_agibot_a3.bridge`).
 One robot process runs per computer: a second one is refused on any ROS 2
 transport, `ros2_read_only` included. Within one process, every module that
 commands the robot uses the same transport.
+
+The process's ROS 2 node (`solarian_agibot.ros`) is spun by rclpy's
+`SingleThreadedExecutor`, or, with `agibot_ros_executor: events` in the
+deployment (`conf/deployment/<name>.yaml`), by its experimental
+`EventsExecutor`, whose wait loop is C++. On the HDU the second took the same
+arm, camera and audio messages for 18 % of a core instead of 47 %, CPU the
+robot process's other threads otherwise wait for under the GIL. The log says
+which one runs ("Agibot ROS 2 node ... spun by").
 
 ## Safety
 
@@ -281,7 +293,6 @@ pip install -e ".[dev]"
 pytest tests
 ```
 
-`solarian_agibot_a3/common/` is a deliberate copy of solarian-agibot-x2's ROS,
-bridge, bus, audio, echo and camera plumbing, so that this plugin depends
-only on the released solarian-agibot 0.1.0; a fix to one copy may apply to
-the other.
+The ROS, bridge, bus, audio, echo and camera plumbing under the modules is
+solarian-agibot's (0.3.0 and later). solarian-agibot-x2 still has its own
+copy of it, so a fix there may apply to the X2 too.

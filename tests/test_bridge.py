@@ -23,7 +23,7 @@ from solarian_agibot_a3.bridge import (
     ReadOnlyRpc,
     make_bridge,
 )
-from solarian_agibot_a3.common.bridge import BridgeRegistry
+from solarian_agibot.bridge import BridgeRegistry
 from solarian_agibot_a3.rpc import FakeRpc, RpcError, RpcRefused
 from solarian_agibot_a3.transport import FakeTransport, RclpyTransport
 

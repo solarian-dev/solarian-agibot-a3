@@ -13,8 +13,8 @@ pytest.importorskip("solarian_voice")
 
 from solarian_voice.config import VoiceConfig
 
-from solarian_agibot_a3.common import ros
-from solarian_agibot_a3.common.echo import VoiceOptions
+from solarian_agibot import ros
+from solarian_agibot.echo import VoiceOptions
 
 from solarian_agibot_a3 import voice
 from solarian_agibot_a3.rpc import A3Rpc
@@ -39,7 +39,7 @@ class _Srv:
 
 
 class FakeRos:
-    """Stands in for audio_msgs and solarian_agibot_a3.common.ros; records what would go to the robot."""
+    """Stands in for audio_msgs and solarian_agibot.ros; records what would go to the robot."""
 
     def __init__(self, focus_gain=True, volume=50, answers=True):
         self.published = []

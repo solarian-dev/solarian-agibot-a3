@@ -3,7 +3,7 @@
 What it hears: the robot's raw microphones, always on, for the live engine
 only. The capture interleaves 8 microphones and 2 speaker references
 (observed); a process of its own (``capture.py``) removes the robot's voice
-from one microphone with ``solarian_agibot_a3.common.echo`` and streams it here.
+from one microphone with ``solarian_agibot.echo`` and streams it here.
 
 Agibot's assistant keeps listening for its wake word unless a person has put
 it in ``only_voice`` and restarted the robot; the backend reads its mode and
@@ -26,14 +26,14 @@ from pydantic import Field
 
 from solarian_voice.backends import AudioBackend, AudioPlayer
 
-from solarian_agibot_a3.common.audio import (
+from solarian_agibot.audio import (
     PLAYBACK_LATENCY_S,
     SAMPLE_RATE,
     CaptureProcess,
     StreamPlayer,
     to_pcm,
 )
-from solarian_agibot_a3.common.echo import VoiceOptions, can_cancel
+from solarian_agibot.echo import VoiceOptions, can_cancel
 from solarian_agibot_a3.rpc import A3Rpc, RpcError
 
 #: The only mode in which Agibot's assistant does not answer what Solarian's voice hears.
@@ -100,7 +100,7 @@ class A3VoiceOptions(VoiceOptions):
     agent_port: int | None = None
 
     def capture_settings(self) -> dict:
-        """What the capture process needs: the options ``solarian_agibot_a3.common.echo`` knows."""
+        """What the capture process needs: the options ``solarian_agibot.echo`` knows."""
         return self.model_dump(include=set(VoiceOptions.model_fields))
 
 
@@ -177,7 +177,7 @@ class A3AudioBackend(AudioBackend):
         try:
             from audio_msgs.srv import GetVolume
 
-            from solarian_agibot_a3.common import ros
+            from solarian_agibot import ros
 
             client = ros.shared_node().create_client(GetVolume, GET_VOLUME)
             # The request's default type, 0, is the built-in speaker.
@@ -202,7 +202,7 @@ class A3AudioBackend(AudioBackend):
         from audio_msgs.msg import AudioPlayback
         from audio_msgs.srv import AbandonAudioFocus, RequestAudioFocus
 
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
 
         if self._playback is not None:
             return
@@ -222,7 +222,7 @@ class A3AudioBackend(AudioBackend):
     def _request_speaker(self) -> None:
         from audio_msgs.srv import RequestAudioFocus
 
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
 
         request = self._focus_request(RequestAudioFocus)
         try:
@@ -238,7 +238,7 @@ class A3AudioBackend(AudioBackend):
     def _release_speaker(self, wait: bool = True) -> None:
         from audio_msgs.srv import AbandonAudioFocus
 
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
 
         release = self._focus_request(AbandonAudioFocus)
         if not wait:
@@ -274,7 +274,7 @@ class A3AudioBackend(AudioBackend):
     def _publish(self, pcm: bytes, sample_rate: int, token: str) -> None:
         from audio_msgs.msg import AudioPlayback
 
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
 
         msg = AudioPlayback()
         msg.stamps = ros.now_msg()

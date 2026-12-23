@@ -136,7 +136,7 @@ def test_the_base_turns_world_rates_into_a_body_twist(buses):
     [(0.0, "x", (0.1, 0.0, 0.0)), (math.pi / 2, "y", (0.1, 0.0, 0.0)), (0.0, "y", (0.0, 0.1, 0.0))],
 )
 def test_a_base_write_walks_the_fake_robot_and_moves_the_reported_pose(buses, yaw, axis, body):
-    from solarian_agibot_a3.common.bridge import integrate_odometry
+    from solarian_agibot.bridge import integrate_odometry
 
     from solarian_agibot_a3.bridge import VELOCITY_FULL_SCALE
 

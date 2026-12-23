@@ -21,6 +21,8 @@ With neither, :func:`open_decoder` says why and the camera sends black.
 from __future__ import annotations
 
 import atexit
+import ctypes
+import functools
 import logging
 import math
 import threading
@@ -31,7 +33,7 @@ from typing import Any, Callable, Iterator, NamedTuple
 
 import numpy as np
 
-from solarian_agibot_a3.common.camera import STALE_FRAME_S
+from solarian_agibot.camera import STALE_FRAME_S
 
 logger = logging.getLogger(__name__)
 
@@ -111,26 +113,75 @@ class _Throttled:
             logger.warning(message)
 
 
+class _GstMapInfo(ctypes.Structure):
+    """GStreamer 1.x's ``GstMapInfo``."""
+
+    _fields_ = [
+        ("memory", ctypes.c_void_p),
+        ("flags", ctypes.c_int),
+        ("data", ctypes.c_void_p),
+        ("size", ctypes.c_size_t),
+        ("maxsize", ctypes.c_size_t),
+        ("user_data", ctypes.c_void_p * 4),
+        ("_gst_reserved", ctypes.c_void_p * 4),
+    ]
+
+
+@functools.cache
+def _libgstreamer() -> ctypes.CDLL | None:
+    """libgstreamer through ctypes, to map a buffer in place; None where it does not load."""
+    try:
+        lib = ctypes.CDLL("libgstreamer-1.0.so.0")
+    except OSError:
+        return None
+    lib.gst_buffer_get_size.argtypes = [ctypes.c_void_p]
+    lib.gst_buffer_get_size.restype = ctypes.c_size_t
+    lib.gst_buffer_map.argtypes = [ctypes.c_void_p, ctypes.POINTER(_GstMapInfo), ctypes.c_int]
+    lib.gst_buffer_map.restype = ctypes.c_int
+    lib.gst_buffer_unmap.argtypes = [ctypes.c_void_p, ctypes.POINTER(_GstMapInfo)]
+    return lib
+
+
 class _MappedBuffer:
-    """A GStreamer sample's buffer, mapped for reading while in a ``with`` block."""
+    """A GStreamer sample's buffer, mapped for reading while in a ``with`` block.
+
+    Mapped through ctypes, so the block reads the decoder's memory in place.
+    Without gst-python's overrides (the HDU has none) PyGObject's
+    ``MapInfo.data`` is a copy: 7.6 ms for the 13 MB stereo picture, all of
+    it holding the GIL, which starved the robot process's voice and
+    microphone threads. PyGObject's map stays as the fallback.
+    """
 
     def __init__(self, sample: Any, gst: Any):
         # The sample holds the buffer, which goes back to the decoder's pool when released.
         self._sample, self._gst = sample, gst
+        self._buffer = None
         self._info = None
+        self._pointer: int | None = None
 
     def __enter__(self):
-        buffer = self._sample.get_buffer()
-        ok, self._info = buffer.map(self._gst.MapFlags.READ)
+        self._buffer = self._sample.get_buffer()
+        lib = _libgstreamer()
+        # PyGObject hashes a boxed value by its C pointer, an implementation
+        # detail, so the pointer is trusted only when the sizes agree.
+        pointer = hash(self._buffer)
+        if lib is not None and pointer > 0 and lib.gst_buffer_get_size(pointer) == self._buffer.get_size():
+            info = _GstMapInfo()
+            if not lib.gst_buffer_map(pointer, ctypes.byref(info), int(self._gst.MapFlags.READ)):
+                raise RuntimeError("could not map a decoded GStreamer buffer")
+            self._info, self._pointer = info, pointer
+            return (ctypes.c_uint8 * info.size).from_address(info.data)
+        ok, self._info = self._buffer.map(self._gst.MapFlags.READ)
         if not ok:
             raise RuntimeError("could not map a decoded GStreamer buffer")
-        # ASSUMPTION: with gst-python's overrides MapInfo.data is a view of the
-        # mapped memory; without them PyGObject copies it. Either reads right.
         return self._info.data
 
     def __exit__(self, *exc):
-        self._sample.get_buffer().unmap(self._info)
-        self._info = None
+        if self._pointer is not None:
+            _libgstreamer().gst_buffer_unmap(self._pointer, ctypes.byref(self._info))
+        else:
+            self._buffer.unmap(self._info)
+        self._buffer = self._info = self._pointer = None
         return False
 
 

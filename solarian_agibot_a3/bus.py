@@ -14,7 +14,7 @@ import functools
 
 from solarian_agibot_a3 import A3_HEAD_MJCF, A3_LEFT_ARM_MJCF, A3_RIGHT_ARM_MJCF, ARM_JOINTS, HEAD_JOINTS
 from solarian_agibot_a3.bridge import BASE_IDS, GROUP_IDS, REGISTRY
-from solarian_agibot_a3.common.bus import AgibotBus, mjcf_joint_limits
+from solarian_agibot.bus import AgibotBus, mjcf_joint_limits
 
 
 @functools.cache

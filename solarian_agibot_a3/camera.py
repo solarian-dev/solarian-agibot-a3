@@ -7,6 +7,9 @@ topics the bus reads:
 - ``image``: ``/hal/<camera>/image`` (``sensor_msgs/Image``), such as
   ``head_front_left_fisheye_camera``'s. Measured: NV12 2368x1800 at 25 fps,
   6.4 MB a frame, decoded only for the frames read.
+- ``nv12``: ``/hal/<camera>/nv12`` (``sensor_msgs/Image``), the same camera
+  scaled down by the robot. Measured for ``head_front_left_fisheye_camera``:
+  NV12 608x416 at 5 fps, the whole view, 380 kB a frame; nothing to decode.
 - ``dual_h265``: ``/hal/<camera>/h265`` (``foxglove_msgs/CompressedVideo``)
   of ``head_front_dual_fisheye_camera``: both front fisheyes in one H.265
   picture, 2400x3616. Measured: 25 fps (Agibot's config says 30), the eye
@@ -46,7 +49,7 @@ from solarian.core.data import Data, ImageData
 from solarian.core.execution import ExecutionMode
 from solarian.core.module import Module
 from solarian_agibot_a3 import h265
-from solarian_agibot_a3.common.camera import STALE_FRAME_S, LatestFrame, rotate
+from solarian_agibot.camera import STALE_FRAME_S, LatestFrame, rotate
 from solarian_agibot_a3.transport import TRANSPORTS
 #: s between warnings while a camera sends nothing.
 WARN_EVERY_S = 10.0
@@ -232,9 +235,10 @@ def dual_eyes(frame: h265.Nv12Frame, eye: str, size: tuple[int, int]) -> np.ndar
 class A3CameraSensorConfig(CameraConfig):
     """The A3 camera's ``sensors.camera``: a CameraConfig, and which topic and eye it reads."""
 
-    #: ``image`` reads ``/hal/<camera>/image``; ``dual_h265`` decodes
-    #: ``/hal/<camera>/h265``, the stacked stereo stream.
-    source: Literal["image", "dual_h265"] = "image"
+    #: ``image`` and ``nv12`` read ``/hal/<camera>/image`` and
+    #: ``/hal/<camera>/nv12``; ``dual_h265`` decodes ``/hal/<camera>/h265``,
+    #: the stacked stereo stream.
+    source: Literal["image", "nv12", "dual_h265"] = "image"
     #: The ``dual_h265`` eye: ``left`` (unset), ``right``, or ``both`` side by
     #: side, each half the frame's width. With ``image`` the port's camera is the eye.
     eye: Literal["left", "right", "both"] | None = None
@@ -245,7 +249,7 @@ class A3CameraSensorConfig(CameraConfig):
     @model_validator(mode="after")
     def _eye_needs_the_dual_stream(self):
         if self.eye is not None and self.source != "dual_h265":
-            raise ValueError("eye picks an eye of source: dual_h265; with source: image the port names the camera")
+            raise ValueError(f"eye picks an eye of source: dual_h265; with source: {self.source} the port names the camera")
         return self
 
 
@@ -291,10 +295,10 @@ class A3CameraBus(CameraBus):
         if self.transport_name == "fake":
             self._connected = True
             return
-        from solarian_agibot_a3.common import ros
+        from solarian_agibot import ros
 
         # Kept once made, across reconnects: see ros.shared_node.
-        if self._subscription is None and self.cfg.source == "image":
+        if self._subscription is None and self.cfg.source in ("image", "nv12"):
             from sensor_msgs.msg import Image
 
             # raw: the callback keeps the serialized message and a read
@@ -303,7 +307,7 @@ class A3CameraBus(CameraBus):
             # executor thread delayed the joint states past their 0.5 s limit.
             self._subscription = ros.shared_node().create_subscription(
                 Image,
-                f"/hal/{self.camera}/image",
+                f"/hal/{self.camera}/{self.cfg.source}",
                 self._on_image,
                 # Observed on the robot for head_front_left_fisheye_camera:
                 # best effort + volatile. ASSUMPTION: the other /hal cameras
@@ -477,7 +481,7 @@ class A3CameraModule(Module):
     """
 
     kind: str = "camera"
-    #: On the robot's one ROS node (solarian_agibot_a3.common.ros), like the joints.
+    #: On the robot's one ROS node (solarian_agibot.ros), like the joints.
     execution_mode = ExecutionMode.THREAD
 
     config_class = A3CameraConfig

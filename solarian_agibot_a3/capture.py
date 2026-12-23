@@ -13,7 +13,7 @@ import os
 import sys
 import threading
 
-from solarian_agibot_a3.common.echo import CAPTURE_LATE_S, CAPTURE_WARN_EVERY_S, capture_stdout, make_capture_pipeline, warn
+from solarian_agibot.echo import CAPTURE_LATE_S, CAPTURE_WARN_EVERY_S, capture_stdout, make_capture_pipeline, warn
 
 from solarian_agibot_a3.voice import CAPTURE_DEPTH, CAPTURE_TOPIC
 
@@ -27,7 +27,7 @@ def main() -> None:
 
     from audio_msgs.msg import AudioCapture
 
-    from solarian_agibot_a3.common import ros
+    from solarian_agibot import ros
 
     node = ros.shared_node()
     clock = node.get_clock()
