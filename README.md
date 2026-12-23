@@ -101,8 +101,8 @@ The robot publishes these topics only after a person enables them with the
 SDK's `EnableCameraImgTopic` (both front fisheyes at once; a reboot resets
 it). No module or backend enables them: that is a write on the robot. The
 plugin's RPC allow-list (`solarian_agibot_a3.rpc`) permits only stopping and
-starting Agibot's `motion_player` and reading the assistant's mode; it
-refuses `EnableCameraImgTopic` and `SetAgentPropertiesRequest`. A person
+starting Agibot's `motion_player`, reading the assistant's mode and ending the
+robot's own motions; it refuses `EnableCameraImgTopic` and `SetAgentPropertiesRequest`. A person
 enables the cameras and sets the assistant's mode with Agibot's tools.
 
 ## Simulation
@@ -260,6 +260,27 @@ which one runs ("Agibot ROS 2 node ... spun by").
 - **A takeover.** When the robot leaves `MOTION` (a person with the remote
   or app, the e-stop) or its action reports stop for 3 s, the bridge stops
   moving it and the base module emits `AgibotEvent.OPERATOR_TOOK_OVER`.
+- **App mode.** `AgibotAction.HAND_OVER` to the base module yields the same
+  way with the robot left in `MOTION`, so the remote's sticks and the app
+  walk and move it (`OPERATOR_TOOK_OVER` with `by`: `hand_over`). It ends
+  as a takeover does, or once the arms, neck and odometry have held still
+  in `MOTION` for a minute (`HANDBACK_IDLE_S`; without live odometry it
+  does not end by itself). Leaving `MOTION` alone does not end it.
+- **Stopping it.** `AgibotAction.STOP_MOTION` to the base module stops the
+  robot, whoever moves it, without changing its action. The bridge drops the
+  arm and neck targets, brakes its own walk and streams zero velocity for
+  1.5 s, and resets the arm motion the robot plays (`SendMotionCommand` with
+  `cmd_reset`), unless `GetMotionStatus` says none does. It then commands
+  nothing (`OPERATOR_TOOK_OVER` with `by`: `stopped`) until `RESUME_CONTROL` or
+  `HAND_OVER`; going back into `MOTION` does not end it.
+  `AgibotEvent.MOTION_STOPPED` says how it ended: `standing` once the arms, neck
+  and odometry hold still for 1 s (without live odometry, never), else a
+  `reason` (`full_body_motion`, `not_upright`, `refused`, `unconfirmed`). A dance
+  is left to end unless `stop_full_body_motion: true`, which sends
+  `SkillPackage` `Stop`: Agibot does not say what pose that ends in, nor
+  whether it works without the session id the app keeps. Not an emergency
+  stop. Not tested on the robot: neither these calls, nor whether zero
+  velocity disturbs a dance that runs inside `MOTION`.
 - **Only a person hands the robot to Solarian.** Control comes back in one
   of two ways: a person takes the robot from another action into `MOTION`
   with the remote or app, or sends `AgibotAction.RESUME_CONTROL` to the base
@@ -281,8 +302,11 @@ which one runs ("Agibot ROS 2 node ... spun by").
   head it stops Agibot's `motion_player` app, and it starts it again when it
   stops commanding them: when no arm or head is held anymore, when a person
   takes over, and when the process closes or exits. Walking leaves it running.
-- **A fixed allow-list of calls, on 127.0.0.1 only.** Solarian never runs on
-  or addresses the robot's motion computer (MDU), and uses no MQTT.
+- **A fixed allow-list of calls.** They go to 127.0.0.1, except the three a
+  stop makes to the robot's motion computer (MDU), at the deployment's
+  `a3_mdu_host`: read whether an arm motion plays, reset it, and stop a dance.
+  They can't start a motion. Unset, a stop can't end the robot's own motions.
+  Solarian never runs on the MDU, and uses no MQTT.
 - **Keep Agibot's remote, with its emergency stop, at hand** whenever the
   robot is powered.
 

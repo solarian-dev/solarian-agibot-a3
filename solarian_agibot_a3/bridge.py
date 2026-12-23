@@ -16,7 +16,10 @@ Every A3 bus in the robot process attaches to one bridge
   yielded until then. Each group starts again from where it stands. A
   module keeps writing the target it held before the takeover, which is
   not a request to go back there: a group is commanded again only once its
-  module asks for something else. The A3 modules drop a joint move and a
+  module asks for something else. :meth:`A3Bridge.hand_over` (app mode)
+  yields the same way, with the robot left in ``MOTION``; app mode alone
+  also ends once the robot has stood still in ``MOTION`` for
+  :data:`HANDBACK_IDLE_S`. The A3 modules drop a joint move and a
   twist asked while the robot is not handed over, since the bridge cannot
   tell a trajectory's next sample, or the base's ramping twist, from a new
   request;
@@ -40,7 +43,12 @@ Every A3 bus in the robot process attaches to one bridge
   one, ``MOTION``, is older than :data:`ACTION_MAX_AGE_S` but not
   :data:`ACTION_LOST_S`, nothing is published, but nothing is yielded
   either: the targets and motion_player stay as they are, and fresh
-  ``MOTION`` reports resume commanding from where the joints stand.
+  ``MOTION`` reports resume commanding from where the joints stand;
+- stops the robot when told to (:meth:`A3Bridge.stop_motion`), whoever moves
+  it: it brakes the walk with a short stream of zero velocity, resets the arm
+  motion the robot plays, and then commands nothing until
+  :meth:`A3Bridge.resume` or :meth:`A3Bridge.hand_over`. It never changes the
+  action for it: any but ``MOTION`` and ``PD_STAND`` could drop the robot.
 
 Over the read-only transport it observes only: no command, no RPC call.
 """
@@ -53,6 +61,7 @@ import logging
 import math
 import threading
 import time
+from collections.abc import Callable
 
 import numpy as np
 
@@ -61,10 +70,19 @@ from solarian_agibot.bridge import (
     PeriodicBridge,
     TwistStream,
     integrate_odometry,
+    slow_down,
     smooth_toward,
 )
-from solarian_agibot.operator import OperatorWatch
-from solarian_agibot_a3.rpc import A3Rpc, FakeRpc, RpcRefused
+from solarian_agibot.operator import (
+    STOP_FULL_BODY,
+    STOP_NOT_UPRIGHT,
+    STOP_REFUSED,
+    STOP_UNCONFIRMED,
+    STOPPED,
+    OperatorWatch,
+    StopOutcome,
+)
+from solarian_agibot_a3.rpc import A3Rpc, FakeRpc, RpcError, RpcRefused
 from solarian_agibot_a3.transport import ROS2_TRANSPORTS, A3Transport, FakeTransport, JointState, make_transport
 
 logger = logging.getLogger(__name__)
@@ -79,6 +97,11 @@ GROUP_IDS = {
 BASE_IDS = range(16, 19)
 
 MOTION = "MOTION"
+#: A dance; the app's may instead run inside ``MOTION``, unannounced.
+DANCE = "DANCE"
+PD_STAND = "PD_STAND"
+#: The actions the robot is on its feet in. A stop does nothing in any other.
+UPRIGHT = {PD_STAND, "LOCOMOTION", MOTION, "AVATAR", DANCE}
 #: rad/s a published target may move, whatever the modules ask. The SDK's
 #: limit is under 4.
 MAX_JOINT_SPEED = 2.0
@@ -107,6 +130,24 @@ TWIST_TIMEOUT_S = 0.3
 STOP_STREAM_S = 1.0
 #: s the robot's odometry may age before the bridge integrates its own.
 ODOMETRY_MAX_AGE_S = 0.5
+#: s the robot stands still in MOTION in app mode before Solarian takes it
+#: back: the staff's walk is over.
+HANDBACK_IDLE_S = 60.0
+#: How far a joint (rad), the base's x and y (m) and its yaw (rad) may drift
+#: while the robot stands still.
+STILL_RAD = 0.02
+STILL_M = 0.05
+STILL_YAW_RAD = 0.05
+#: s of zero velocity a stop streams once Solarian's own walk has braked. Its
+#: topic has other senders and no known priority among them, so this is what
+#: the app's or remote's walk has to hear it in.
+STOP_ZERO_S = 1.5
+#: s the robot is seen still before a stop is said to be done, s after which a
+#: robot still moving with no arm motion playing is taken for dancing, and s
+#: after which the stop is given up on.
+STOP_STEADY_S = 1.0
+STOP_MOVING_S = 4.0
+STOP_CONFIRM_S = 8.0
 #: s between attempts to stop or restart motion_player after one failed.
 PLAYER_RETRY_S = 2.0
 #: Whether the bridge stops motion_player before commanding the arms and
@@ -125,6 +166,8 @@ MAX_NORMALIZED = 0.3
 
 class ReadOnlyRpc:
     """The RPC client of a read-only bridge: every call is refused."""
+
+    mdu_host: str | None = None
 
     def stop_motion_player(self) -> dict:
         raise RpcRefused("the A3 bridge is read-only; it makes no RPC call")
@@ -181,6 +224,24 @@ class A3Bridge(PeriodicBridge):
         self._upper_body_wanted = False
         #: The base's x, y (m) and yaw (rad).
         self.odometry = np.zeros(3)
+        #: How the last stop ended; None while it is under way.
+        self.stop_outcome: StopOutcome | None = None
+        self._stop_full_body = False
+        #: Cycle time the stop started, None until its first cycle.
+        self._stopped_at: float | None = None
+        #: m/s and rad/s: the twist last published, and what a stop still has to brake.
+        self._published_twist = np.zeros(3)
+        self._stop_twist = np.zeros(3)
+        self._stop_zero_until = -math.inf
+        # Its own thread: a motion_player call under way must not hold up a stop.
+        self._stop_pool = concurrent.futures.ThreadPoolExecutor(1, thread_name_prefix="a3-stop")
+        #: The stop's calls under way, if any: whether an arm motion was
+        #: playing (None if unknown), and whether a call failed.
+        self.pending_stop: concurrent.futures.Future | None = None
+        #: In app mode or a stop: the joints and odometry the robot has stood
+        #: still at, and since when; None otherwise.
+        self._still_at: tuple[np.ndarray, np.ndarray] | None = None
+        self._still_since: float | None = None
         self._stepped_at: float | None = None
         #: Whether motion_player is known stopped by this bridge, with no
         #: restart asked since: the only state the arms and neck are commanded in.
@@ -204,11 +265,13 @@ class A3Bridge(PeriodicBridge):
 
     def close(self) -> None:
         self.stop()
-        if self.twist.streamed and self.can_command:
+        braking = self.watch.operator == STOPPED and self.action == MOTION and np.any(self._stop_twist)
+        if (self.twist.streamed and self.can_command) or braking:
             self.transport.send_velocity(0.0, 0.0, 0.0)
         self._restore_motion_player()
         atexit.unregister(self._restore_motion_player)
         self._rpc_pool.shutdown(wait=True)
+        self._stop_pool.shutdown(wait=True)
         self.transport.close()
 
     # ---- what the buses call ------------------------------------------------
@@ -262,6 +325,23 @@ class A3Bridge(PeriodicBridge):
             with self._lock:
                 self._twist_wanted = True
 
+    def hand_over(self) -> None:
+        """Enter app mode: command nothing, so the remote and app have the robot in ``MOTION``.
+
+        It ends once the robot has stood still in ``MOTION`` for
+        :data:`HANDBACK_IDLE_S`, or as any takeover does: a person takes it
+        out of ``MOTION`` and back, or :meth:`resume`. Leaving ``MOTION``
+        alone keeps it.
+        """
+        with self._lock:
+            if self.watch.operator == STOPPED:
+                self.watch.operator = None
+            if self.watch.yield_to(
+                "hand_over", "app mode, the remote and app drive the robot",
+                back=f"it stands still in {MOTION} for {HANDBACK_IDLE_S:.0f} s, a person takes it out of {MOTION} and back",
+            ):
+                self._reset()
+
     def resume(self) -> None:
         """Command the robot again after a person took it over.
 
@@ -272,11 +352,30 @@ class A3Bridge(PeriodicBridge):
             if self.watch.take_back("resumed"):
                 self._reset()
 
+    def stop_motion(self, full_body: bool = False) -> None:
+        """Stop the robot, whoever moves it, and keep it still until :meth:`resume` or :meth:`hand_over`.
+
+        :attr:`stop_outcome` says how it ended. ``full_body`` also stops a
+        dance, which Agibot does not say ends standing; without it a dance
+        plays to its end. Someone at the remote or app can still move the
+        robot afterwards.
+        """
+        with self._lock:
+            self.watch.stop()
+            self._reset()
+            self._stop_twist = self._published_twist.copy()
+            self._still_at, self._still_since = None, None
+            self._stop_full_body = full_body
+            self._stopped_at = None
+            self.stop_outcome = StopOutcome(False, STOP_UNCONFIRMED) if self.transport.read_only else None
+
     def warn_not_handed_over(self) -> None:
         """Say, at most every 10 s, what a person does before Solarian moves the robot."""
         if self.transport.read_only:
             return
-        if self.action == MOTION:
+        if self.watch.operator == STOPPED:
+            self.warn("action", "The A3 was told to stop; it stays still until it is resumed.")
+        elif self.action == MOTION:
             # Yielded in MOTION: it was not seen entered, so a person hands it over.
             self.warn(
                 "action",
@@ -360,7 +459,9 @@ class A3Bridge(PeriodicBridge):
                 # Only a report of another action, then MOTION, shows a person
                 # putting it in MOTION; from no report, or across lost ones,
                 # nobody may be at the remote, so a person hands it over.
-                if self._reported not in (MOTION, None):
+                if self.watch.operator == STOPPED:
+                    pass
+                elif self._reported not in (MOTION, None):
                     self.watch.take_back(f"put back in {MOTION}")
                 elif not self.watch.yield_to(
                     "action",
@@ -378,6 +479,14 @@ class A3Bridge(PeriodicBridge):
                 self._reset()
             if age <= ACTION_MAX_AGE_S:
                 self._reported = action
+            self._hand_back_when_still(now, action, _fresh(arms, now), _fresh(neck, now), robot_odometry)
+            braking = False
+            if self.watch.operator == STOPPED and not read_only:
+                if self.stop_outcome is None:
+                    self._judge_stop(now, action, _fresh(arms, now), _fresh(neck, now), robot_odometry)
+                braking = action == MOTION and not gap and now <= self._stop_zero_until
+                if braking:
+                    self._stop_twist = slow_down(self._stop_twist, dt)
             can_command = not read_only and self.watch.operator is None and action == MOTION and not gap
             self.can_command = can_command
             if gap:
@@ -407,10 +516,11 @@ class A3Bridge(PeriodicBridge):
             twist, publish = self.twist.step(now)
         else:
             self.twist.cancel()
-            twist, publish = np.zeros(3), False
+            twist, publish = self._stop_twist if braking else np.zeros(3), braking
         if publish:
             normalized = np.clip(twist / VELOCITY_FULL_SCALE, -MAX_NORMALIZED, MAX_NORMALIZED)
             twist = normalized * VELOCITY_FULL_SCALE
+        self._published_twist = twist
         if robot_odometry is not None and now - robot_odometry[1] <= ODOMETRY_MAX_AGE_S:
             # The robot's own frame; switching between it and the integral jumps the pose.
             self.odometry = np.array(robot_odometry[0], dtype=float)
@@ -422,6 +532,112 @@ class A3Bridge(PeriodicBridge):
             self.transport.send_neck(neck_out)
         if publish:
             self.transport.send_velocity(*(float(v) for v in normalized))
+
+    def _hand_back_when_still(
+        self, now: float, action: str, arms: JointState | None, neck: JointState | None, odometry,
+    ) -> None:
+        """End app mode once the robot has held still in MOTION for HANDBACK_IDLE_S. Call under ``_lock``.
+
+        Only app mode: the other yields wait for a person, who may be at the remote.
+        """
+        if self.watch.operator == STOPPED:
+            return
+        if self.watch.operator != "hand_over" or action != MOTION:
+            self._still_at, self._still_since = None, None
+            return
+        still_s = self._still_for(now, arms, neck, odometry)
+        if still_s is not None and still_s >= HANDBACK_IDLE_S:
+            self._still_at, self._still_since = None, None
+            if self.watch.take_back(f"stood still in {MOTION} for {HANDBACK_IDLE_S:.0f} s in app mode"):
+                self._reset()
+
+    def _still_for(self, now: float, arms: JointState | None, neck: JointState | None, odometry) -> float | None:
+        """s the joints and odometry have held still, None without a fresh reading of each. Call under ``_lock``.
+
+        The joint states cover only the arms and neck, so a walk shows only
+        in the odometry.
+        """
+        fresh_odometry = odometry is not None and now - odometry[1] <= ODOMETRY_MAX_AGE_S
+        if arms is None or neck is None or not fresh_odometry:
+            self._still_at, self._still_since = None, None
+            return None
+        joints = np.concatenate([arms.positions, neck.positions])
+        pose = np.asarray(odometry[0], dtype=float)
+        if self._still_at is None or not (
+            np.all(np.abs(joints - self._still_at[0]) <= STILL_RAD)
+            and np.all(np.abs(pose[:2] - self._still_at[1][:2]) <= STILL_M)
+            and abs(pose[2] - self._still_at[1][2]) <= STILL_YAW_RAD
+        ):
+            self._still_at, self._still_since = (joints, pose), now
+        return now - self._still_since
+
+    def _judge_stop(
+        self, now: float, action: str, arms: JointState | None, neck: JointState | None, odometry,
+    ) -> None:
+        """One cycle of a stop: start its calls, and settle its outcome. Call under ``_lock``."""
+        if self._stopped_at is None:
+            if action not in UPRIGHT:
+                # No report is no proof it stands either.
+                self._end_stop(STOP_NOT_UPRIGHT if action else STOP_UNCONFIRMED)
+                return
+            self._stopped_at = now
+            self._stop_zero_until = now + STOP_ZERO_S
+            self.pending_stop = None
+            if action == DANCE and not self._stop_full_body:
+                self._end_stop(STOP_FULL_BODY)
+                return
+            if action != PD_STAND:
+                self.pending_stop = self._stop_pool.submit(self._stop_motions, action == DANCE, self._stop_full_body)
+        still_s = self._still_for(now, arms, neck, odometry)
+        playing, failed = None, False
+        if self.pending_stop is not None:
+            if not self.pending_stop.done():
+                return
+            playing, failed = self.pending_stop.result()
+        if action and action not in UPRIGHT:
+            self._end_stop(STOP_NOT_UPRIGHT)
+        elif still_s is not None and still_s >= STOP_STEADY_S and now > self._stop_zero_until and action in (MOTION, PD_STAND):
+            logger.info("A3: stopped, standing still in %s", action)
+            self.stop_outcome = StopOutcome(standing=True)
+        elif (
+            still_s is not None and still_s < STOP_STEADY_S and playing is False
+            and not self._stop_full_body and now - self._stopped_at > STOP_MOVING_S
+        ):
+            self._end_stop(STOP_FULL_BODY)
+        elif now - self._stopped_at > STOP_CONFIRM_S:
+            self._end_stop(STOP_REFUSED if failed else STOP_UNCONFIRMED)
+
+    def _end_stop(self, reason: str) -> None:
+        logger.warning("A3: not seen standing still after the stop: %s", reason)
+        self.stop_outcome = StopOutcome(standing=False, reason=reason)
+
+    def _stop_motions(self, dancing: bool, full_body: bool) -> tuple[bool | None, bool]:
+        """Stop what the robot plays: whether an arm motion was playing (None if unknown), and whether a call failed.
+
+        Known to play no arm motion, or to dance, its arms are not reset:
+        that moves them to their initial pose, against a dance's balance.
+        """
+        playing, motion_id, failed = None, "", False
+        if not dancing:
+            try:
+                playing, motion_id = self.rpc.arm_motion()
+            except RpcError as exc:
+                logger.warning("A3: could not read whether an arm motion plays (%s); resetting it anyway", exc)
+            if playing is not False:
+                failed = not self._try_stop("arm motion", lambda: self.rpc.reset_arm_motion(motion_id))
+        if full_body and playing is not True:
+            failed = not self._try_stop("dance", self.rpc.stop_dance) or failed
+        return playing, failed
+
+    def _try_stop(self, what: str, call: Callable[[], dict]) -> bool:
+        for _ in range(2):
+            try:
+                call()
+                logger.info("A3: asked the robot to stop its %s", what)
+                return True
+            except RpcError as exc:
+                logger.warning("A3: could not stop the robot's %s: %s", what, exc)
+        return False
 
     def _reset(self) -> None:
         """Drop every target and the twist, so each group starts again from where it stands. Call under ``_lock``."""

@@ -6,6 +6,7 @@ the robot (:mod:`solarian_agibot_a3.bridge`), and a bridge lives in one process.
 
 from __future__ import annotations
 
+import logging
 import time
 
 import numpy as np
@@ -14,7 +15,8 @@ from solarian.core.arm_module import ArmModule
 from solarian.core.execution import ExecutionMode
 from solarian.core.ik import CartesianIKActuator, MinkIK
 from solarian.core.ik.bus import IKActuatorBus
-from solarian_agibot.base import AgibotBaseModule
+from solarian_agibot.action import AgibotAction
+from solarian_agibot.base import AgibotBaseConfig, AgibotBaseModule
 from solarian_agibot.operator import OperatorEvents
 from solarian_agibot_a3 import (
     A3_HEAD_MJCF,
@@ -25,6 +27,8 @@ from solarian_agibot_a3 import (
 )
 from solarian_agibot_a3.actuator import A3BaseAxis, A3Joint
 from solarian_agibot_a3.bus import A3Bus
+
+logger = logging.getLogger("module")
 
 
 def _arm_ik(mjcf: str) -> MinkIK:
@@ -200,6 +204,12 @@ class A3HeadModule(_HandedOverJointMoves, ArmModule):
     )
 
 
+class A3BaseConfig(AgibotBaseConfig):
+    #: Address of the robot's motion computer (MDU), which a stop asks to end
+    #: the robot's own motions. Without it a stop cannot end them.
+    mdu_host: str | None = None
+
+
 class A3BaseModule(OperatorEvents, AgibotBaseModule):
     """The A3's walking base: its planar pose in the odometry frame, commanded by twist.
 
@@ -213,13 +223,31 @@ class A3BaseModule(OperatorEvents, AgibotBaseModule):
     :attr:`AgibotEvent.CONTROL_RESUMED` once a person puts it in ``MOTION``
     from a freshly reported other action (from a found-in-``MOTION`` yield,
     by taking it out of ``MOTION`` and back), or after
-    :attr:`AgibotAction.RESUME_CONTROL`. Solarian never changes the robot's
-    action itself. A twist asked while the robot is not handed over is
-    dropped, as is one under way when it stops being. In sim nobody takes over.
+    :attr:`AgibotAction.RESUME_CONTROL`. :attr:`AgibotAction.HAND_OVER`
+    enters app mode (``by``: ``hand_over``): the robot is left in ``MOTION``
+    to its remote and app until it comes back the same ways.
+    :attr:`AgibotAction.STOP_MOTION` stops it, whoever moves it. Solarian never
+    changes the robot's action itself. A twist asked while the robot is not
+    handed over is dropped, as is one under way when it stops being. In sim
+    nobody takes over.
     """
 
     execution_mode = ExecutionMode.THREAD
     bridge_bus_class = A3Bus
+    config_class = A3BaseConfig
+
+    def connect(self, calibration: dict | None = None):
+        super().connect(calibration)
+        if (bridge := self.bridge()) is not None:
+            bridge.rpc.mdu_host = self.cfg.mdu_host
+            if self.cfg.mdu_host is None and not bridge.transport.read_only:
+                logger.warning("A3: mdu_host is not set; a stop cannot end the robot's own arm motions or dances")
+
+    @action_handler(AgibotAction.HAND_OVER)
+    def _handle_hand_over(self, action: ModuleAction, t_now: float) -> bool:
+        if (bridge := self.bridge()) is not None:
+            bridge.hand_over()
+        return True
 
     def control_step(self):
         # A twist asked before a person hands the robot over, or carried

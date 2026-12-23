@@ -11,6 +11,7 @@ from solarian_agibot_a3 import bridge as bridge_module
 from solarian_agibot_a3.bridge import (
     ACTION_LOST_S,
     ACTION_MAX_AGE_S,
+    HANDBACK_IDLE_S,
     MAX_JOINT_SPEED,
     MAX_NORMALIZED,
     PLAYER_RETRY_S,
@@ -759,6 +760,91 @@ def test_a_fresh_report_of_another_action_yields_at_once_even_in_a_gap(bridge, r
     assert bridge.operator == "action"
     run(bridge, clock, 0.1)
     assert rpc.calls == ["stop", "start"]
+
+
+def test_app_mode_commands_nothing_in_motion_until_a_person_takes_it_out_and_back(bridge, robot, rpc, clock):
+    bridge.set_targets("right_arm", {3: 0.5})
+    run(bridge, clock, 0.1)
+    assert rpc.calls == ["stop"]
+
+    bridge.hand_over()
+    run(bridge, clock, 0.1)
+    arms = len(robot.arm_commands)
+    bridge.set_targets("right_arm", {3: -0.5})
+    bridge.set_twist(0.2, 0.0, 0.0)
+    run(bridge, clock, 0.5)
+
+    assert bridge.operator == "hand_over"
+    assert rpc.calls == ["stop", "start"], "motion_player gets the arms and neck back"
+    assert len(robot.arm_commands) == arms and robot.velocities == []
+
+    robot.action = "PD_STAND"
+    run(bridge, clock, 0.1)
+    assert bridge.operator == "hand_over", "leaving MOTION keeps app mode"
+    robot.action = "MOTION"
+    run(bridge, clock, 0.1)
+    assert bridge.operator is None
+
+
+def standing(bridge, robot, clock, seconds, pose=(0.0, 0.0, 0.0)):
+    """Step the bridge with the robot's odometry reporting ``pose``, freshly."""
+    for _ in range(round(seconds / PERIOD_S)):
+        robot.pose = (np.array(pose), clock.t + PERIOD_S)
+        run(bridge, clock, PERIOD_S)
+
+
+def test_app_mode_ends_once_the_robot_stands_still_for_a_minute(bridge, robot, rpc, clock):
+    bridge.hand_over()
+
+    standing(bridge, robot, clock, HANDBACK_IDLE_S - 1.0)
+    assert bridge.operator == "hand_over"
+    standing(bridge, robot, clock, 1.5)
+
+    assert bridge.operator is None
+
+
+def test_a_walk_or_an_arm_move_in_app_mode_starts_the_minute_again(bridge, robot, rpc, clock):
+    bridge.hand_over()
+
+    standing(bridge, robot, clock, HANDBACK_IDLE_S - 10.0)
+    standing(bridge, robot, clock, 10.0, pose=(0.3, 0.0, 0.0))
+    standing(bridge, robot, clock, HANDBACK_IDLE_S - 10.0, pose=(0.3, 0.0, 0.0))
+    robot.arms.positions[3] = 0.4
+    standing(bridge, robot, clock, HANDBACK_IDLE_S - 1.0, pose=(0.3, 0.0, 0.0))
+    assert bridge.operator == "hand_over"
+
+    standing(bridge, robot, clock, 1.5, pose=(0.3, 0.0, 0.0))
+    assert bridge.operator is None
+
+
+def test_app_mode_does_not_end_by_itself_without_odometry_or_outside_motion(bridge, robot, rpc, clock):
+    bridge.hand_over()
+    run(bridge, clock, HANDBACK_IDLE_S + 5.0)
+    assert bridge.operator == "hand_over", "without odometry a walk does not show"
+
+    robot.action = "PD_STAND"
+    standing(bridge, robot, clock, HANDBACK_IDLE_S + 5.0)
+    assert bridge.operator == "hand_over"
+
+
+def test_only_app_mode_ends_by_itself(robot, rpc, clock):
+    # Found in MOTION as it starts: nobody was seen putting it there.
+    robot.action = "MOTION"
+    bridge = A3Bridge(robot, rpc, stop_motion_player=True)
+    bridge.clock = clock
+
+    standing(bridge, robot, clock, HANDBACK_IDLE_S + 5.0)
+
+    assert bridge.operator == "action"
+
+
+def test_app_mode_ends_on_resume(bridge, robot, rpc, clock):
+    bridge.hand_over()
+    run(bridge, clock, 0.1)
+
+    bridge.resume()
+
+    assert bridge.operator is None
 
 
 def test_resume_takes_back(bridge, robot, rpc, clock):

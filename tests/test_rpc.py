@@ -35,7 +35,7 @@ def post():
 
 @pytest.fixture
 def rpc(post):
-    return A3Rpc(timeout_s=1.5, agent_port=4321, post=post)
+    return A3Rpc(timeout_s=1.5, agent_port=4321, post=post, mdu_host="192.0.2.12")
 
 
 @pytest.mark.parametrize(
@@ -53,11 +53,70 @@ def test_each_allowed_call_builds_its_exact_url_and_body(rpc, post, call, url, b
     assert post.calls == [(url, body, 1.5)]
 
 
-def test_only_local_endpoints_are_ever_addressed(rpc, post):
+def test_only_the_robots_own_endpoints_are_ever_addressed(rpc, post):
     rpc.stop_motion_player()
     rpc.start_motion_player()
     rpc.get_agent_properties()
-    assert len(post.calls) == len(ALLOWED) and all(u.startswith("http://127.0.0.1:") for u, _, _ in post.calls)
+    assert all(u.startswith("http://127.0.0.1:") for u, _, _ in post.calls)
+    rpc.arm_motion()
+    rpc.reset_arm_motion("")
+    rpc.stop_dance()
+    assert len(post.calls) == len(ALLOWED) and all(u.startswith("http://192.0.2.12:") for u, _, _ in post.calls[3:])
+
+
+MOTION_COMMAND = "http://192.0.2.12:56444/rpc/aimdk.protocol.MotionCommandService"
+
+
+def test_a_stop_calls_the_motion_computer_as_its_docs_say(rpc, post):
+    rpc.arm_motion()
+    rpc.reset_arm_motion("speech_10s")
+    rpc.stop_dance()
+    assert post.calls == [
+        (f"{MOTION_COMMAND}/GetMotionStatus", {}, 1.0),
+        (f"{MOTION_COMMAND}/SendMotionCommand",
+         {"motion_id": "speech_10s", "duration_ms": 0, "cmd_end": False, "cmd_pause": False, "cmd_reset": True,
+          "cmd_repeat": False}, 1.0),
+        ("http://192.0.2.12:52893/rpc/aimdk.protocol.SkillPilotService/SkillPackage",
+         {"source": "custom", "command": "Stop", "path": "", "session_id": ""}, 1.0),
+    ]
+
+
+@pytest.mark.parametrize(
+    "service, method, payload",
+    [
+        ("MotionCommandService", "SendMotionCommand", {"motion_id": "speech_10s", "cmd_reset": False}),
+        ("MotionCommandService", "SendMotionCommand", {"motion_id": "speech_10s"}),
+        ("SkillPilotService", "SkillPackage", {"command": "Start", "path": "/x"}),
+        ("SkillPilotService", "SkillPackage", {"command": "Pause"}),
+        ("SkillPilotService", "PlayEmoticon", {}),
+        ("MotionControlMotionService", "StopMotion", {}),
+    ],
+)
+def test_the_motion_computer_is_never_asked_to_move_the_robot(rpc, post, service, method, payload):
+    with pytest.raises(RpcRefused):
+        rpc.call(service, method, payload)
+    assert post.calls == []
+
+
+@pytest.mark.parametrize(
+    "answer, playing",
+    [
+        ({"status": "OPERATING", "motion_id": "wave"}, (True, "wave")),
+        ({"status": "MotionStatus_PAUSE", "motion_id": "wave"}, (True, "wave")),
+        ({"status": "IDLE", "motion_id": ""}, (False, "")),
+        ({"status": 2}, (None, "")),
+        ({}, (None, "")),
+    ],
+)
+def test_an_answer_that_does_not_say_whether_a_motion_plays_is_unknown(answer, playing):
+    assert A3Rpc(post=Recorder(answer=answer), mdu_host="192.0.2.12").arm_motion() == playing
+
+
+def test_a_reset_the_robot_says_failed_is_an_error():
+    with pytest.raises(RpcError, match="failed"):
+        A3Rpc(
+            post=Recorder(answer={"header": {"code": "0"}, "state": "CommonState_FAILURE"}), mdu_host="192.0.2.12",
+        ).reset_arm_motion("")
 
 
 SERVICES = ["MotionControlActionService", "McActionService", "EmApp", "HalCameraService", "AgentControlService"]
@@ -228,6 +287,14 @@ def test_the_module_names_no_other_host_and_no_mqtt():
     source = open(rpc_module.__file__).read()
     assert "10.42." not in source and "192.168." not in source and "1883" not in source
     assert rpc_module.HOST == "127.0.0.1"
+
+
+def test_a_stop_without_the_motion_computers_address_fails_and_sends_nothing(post):
+    rpc = A3Rpc(post=post)
+    for call in (rpc.arm_motion, lambda: rpc.reset_arm_motion(""), rpc.stop_dance):
+        with pytest.raises(RpcError, match="a3_mdu_host"):
+            call()
+    assert post.calls == []
 
 
 class LocalService(BaseHTTPRequestHandler):

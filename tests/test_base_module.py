@@ -85,6 +85,17 @@ def test_resume_control_reaches_the_bridge(base):
     assert bridge.transport.velocities == [] or all(v == (0.0, 0.0, 0.0) for v in bridge.transport.velocities)
 
 
+def test_hand_over_enters_app_mode_and_is_reported(base):
+    bridge = base.bridge()
+
+    handled = base._dispatch_action(ModuleAction(action_type=AgibotAction.HAND_OVER), time.monotonic())
+    base.control_step()
+
+    assert handled is True
+    assert bridge.operator == "hand_over" and bridge.transport.action == "MOTION"
+    assert base.events == [(AgibotEvent.OPERATOR_TOOK_OVER, {"by": "hand_over"})]
+
+
 def test_a_base_started_with_the_robot_in_motion_reports_a_takeover_until_resumed():
     base = connected(hand_over=False)
     try:
@@ -100,3 +111,17 @@ def test_a_base_started_with_the_robot_in_motion_reports_a_takeover_until_resume
     finally:
         base.disconnect()
     assert REGISTRY._bridges == {}
+
+
+def test_the_motion_computers_address_reaches_the_calls_a_stop_makes():
+    cfg = A3BaseModule.config_class(
+        frequency=50.0,
+        mdu_host="192.0.2.12",
+        actuators={axis: {"id": i, "port": "fake:base"} for i, axis in enumerate(("x", "y", "yaw"), 16)},
+    )
+    base = A3BaseModule(cfg, "base")
+    base.connect()
+    try:
+        assert base.bridge().rpc.mdu_host == "192.0.2.12"
+    finally:
+        base.disconnect()

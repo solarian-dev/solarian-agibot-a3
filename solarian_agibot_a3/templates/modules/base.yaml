@@ -17,6 +17,16 @@ max_angular_accel: 1.5
 # Stops walking this long after the last SET_VELOCITY.
 command_timeout_s: 0.3
 
+# On AgibotAction.STOP_MOTION, whether to also cut a full-body
+# motion the robot plays (a LinkCraft dance). Agibot documents no way to do it
+# that is sure to end standing: turn it on only once this robot was tested on a
+# support frame and always stayed on its feet. Off, the motion plays to its end
+# and the robot then stays still.
+stop_full_body_motion: false
+# The robot's motion computer (MDU), asked to end the robot's own arm motions
+# and dances on a stop. Unset, a stop cannot end them.
+mdu_host: ${oc.select:deployment.a3_mdu_host,null}
+
 # The base's planar pose in its odometry frame: x and y in m, yaw in rad,
 # unnormalized. In sim they are the body model's planar joints.
 actuators:

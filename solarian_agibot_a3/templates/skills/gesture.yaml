@@ -161,48 +161,54 @@ gestures:
             - duration_s: 2.3
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
               left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
-    # Forearm forward, palm half up, one opening beat, and back.
+    # explain, present and emphasize (and their _both) play while the robot
+    # talks to someone close, maybe a child: the forearm comes only halfway up
+    # from rest, so the wrist stays within about 15 cm ahead of where it rests
+    # and below 1 m from the floor. explain and present also open only half as
+    # far to the side, the wrist within about 6 cm outside its rest.
+    #
+    # Forearm half raised, palm half up, one opening beat, and back.
     explain:
         description: A small open-handed movement, as people make while explaining.
         keyframes:
             - duration_s: 1.3
-              right_arm: {shoulder_pitch: -4.6, shoulder_roll: 94.0, shoulder_yaw: -12.4, elbow: 0.2, wrist_roll: 15.1, wrist_pitch: -10.2, wrist_yaw: 11.9}
-              left_arm: {shoulder_pitch: -4.6, shoulder_roll: -94.0, shoulder_yaw: 12.4, elbow: 0.2, wrist_roll: -15.1, wrist_pitch: -10.2, wrist_yaw: -11.9}
+              right_arm: {shoulder_pitch: 3.9, shoulder_roll: 89.8, shoulder_yaw: -6.2, elbow: 18.1, wrist_roll: 15.1, wrist_pitch: -10.2, wrist_yaw: 11.9}
+              left_arm: {shoulder_pitch: 3.9, shoulder_roll: -89.8, shoulder_yaw: 6.2, elbow: 18.1, wrist_roll: -15.1, wrist_pitch: -10.2, wrist_yaw: -11.9}
             - duration_s: 0.7
-              right_arm: {shoulder_pitch: -7.5, shoulder_roll: 88.7, shoulder_yaw: -18.2, elbow: 3.1, wrist_roll: 18.2, wrist_pitch: -6.6, wrist_yaw: 5.5}
-              left_arm: {shoulder_pitch: -7.5, shoulder_roll: -88.7, shoulder_yaw: 18.2, elbow: 3.1, wrist_roll: -18.2, wrist_pitch: -6.6, wrist_yaw: -5.5}
+              right_arm: {shoulder_pitch: 2.6, shoulder_roll: 87.2, shoulder_yaw: -9.1, elbow: 19.3, wrist_roll: 18.2, wrist_pitch: -6.6, wrist_yaw: 5.5}
+              left_arm: {shoulder_pitch: 2.6, shoulder_roll: -87.2, shoulder_yaw: 9.1, elbow: 19.3, wrist_roll: -18.2, wrist_pitch: -6.6, wrist_yaw: -5.5}
             - duration_s: 0.6
-              right_arm: {shoulder_pitch: -5.5, shoulder_roll: 92.4, shoulder_yaw: -14.1, elbow: 1.1, wrist_roll: 16.0, wrist_pitch: -9.1, wrist_yaw: 10.0}
-              left_arm: {shoulder_pitch: -5.5, shoulder_roll: -92.4, shoulder_yaw: 14.1, elbow: 1.1, wrist_roll: -16.0, wrist_pitch: -9.1, wrist_yaw: -10.0}
+              right_arm: {shoulder_pitch: 3.5, shoulder_roll: 89.0, shoulder_yaw: -7.0, elbow: 18.5, wrist_roll: 16.0, wrist_pitch: -9.1, wrist_yaw: 10.0}
+              left_arm: {shoulder_pitch: 3.5, shoulder_roll: -89.0, shoulder_yaw: 7.0, elbow: 18.5, wrist_roll: -16.0, wrist_pitch: -9.1, wrist_yaw: -10.0}
             - duration_s: 1.3
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
               left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
-    # Forearm forward and out, palm up, held, and back.
+    # Forearm half raised and out, palm up, held, and back.
     present:
-        description: Forearm forward, hand open, as when offering or showing a product.
+        description: Forearm raised a little, hand open, as when offering or showing a product.
         keyframes:
             - duration_s: 1.6
-              right_arm: {shoulder_pitch: -10.5, shoulder_roll: 84.3, shoulder_yaw: -21.1, elbow: 3.1, wrist_roll: 21.2, wrist_pitch: -10.1, wrist_yaw: 2.4}
-              left_arm: {shoulder_pitch: -10.5, shoulder_roll: -84.3, shoulder_yaw: 21.1, elbow: 3.1, wrist_roll: -21.2, wrist_pitch: -10.1, wrist_yaw: -2.4}
+              right_arm: {shoulder_pitch: 1.3, shoulder_roll: 84.9, shoulder_yaw: -10.6, elbow: 19.3, wrist_roll: 21.2, wrist_pitch: -10.1, wrist_yaw: 2.4}
+              left_arm: {shoulder_pitch: 1.3, shoulder_roll: -84.9, shoulder_yaw: 10.6, elbow: 19.3, wrist_roll: -21.2, wrist_pitch: -10.1, wrist_yaw: -2.4}
             - duration_s: 1.1
-              right_arm: {shoulder_pitch: -12.0, shoulder_roll: 84.3, shoulder_yaw: -21.1, elbow: 5.1, wrist_roll: 23.2, wrist_pitch: -10.1, wrist_yaw: 2.4}
-              left_arm: {shoulder_pitch: -12.0, shoulder_roll: -84.3, shoulder_yaw: 21.1, elbow: 5.1, wrist_roll: -23.2, wrist_pitch: -10.1, wrist_yaw: -2.4}
+              right_arm: {shoulder_pitch: 0.7, shoulder_roll: 84.9, shoulder_yaw: -10.6, elbow: 20.2, wrist_roll: 23.2, wrist_pitch: -10.1, wrist_yaw: 2.4}
+              left_arm: {shoulder_pitch: 0.7, shoulder_roll: -84.9, shoulder_yaw: 10.6, elbow: 20.2, wrist_roll: -23.2, wrist_pitch: -10.1, wrist_yaw: -2.4}
             - duration_s: 1.9
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
               left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
-    # Forearm up, a downward beat of the hand, a small rebound, and back.
+    # Forearm half raised, a downward beat of the hand, a small rebound, and back.
     emphasize:
         description: A small downward beat of the hand, stressing a word.
         keyframes:
             - duration_s: 1.15
-              right_arm: {shoulder_pitch: -4.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 1.0, wrist_roll: 1.1, wrist_pitch: -25.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -4.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 1.0, wrist_roll: -1.1, wrist_pitch: -25.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 2.9, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 16.2, wrist_roll: 1.1, wrist_pitch: -25.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 2.9, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 16.2, wrist_roll: -1.1, wrist_pitch: -25.3, wrist_yaw: -0.2}
             - duration_s: 0.47
-              right_arm: {shoulder_pitch: -2.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 8.0, wrist_roll: 1.1, wrist_pitch: -15.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -2.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 8.0, wrist_roll: -1.1, wrist_pitch: -15.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 3.9, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 19.7, wrist_roll: 1.1, wrist_pitch: -15.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 3.9, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 19.7, wrist_roll: -1.1, wrist_pitch: -15.3, wrist_yaw: -0.2}
             - duration_s: 0.48
-              right_arm: {shoulder_pitch: -3.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 4.0, wrist_roll: 1.1, wrist_pitch: -21.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -3.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 4.0, wrist_roll: -1.1, wrist_pitch: -21.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 3.4, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 17.7, wrist_roll: 1.1, wrist_pitch: -21.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 3.4, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 17.7, wrist_roll: -1.1, wrist_pitch: -21.3, wrist_yaw: -0.2}
             - duration_s: 1.3
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
               left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
@@ -279,17 +285,17 @@ gestures:
     explain_both:
         keyframes:
             - duration_s: 0.35
-              right_arm: {shoulder_pitch: -4.6, shoulder_roll: 94.0, shoulder_yaw: -12.4, elbow: 0.2, wrist_roll: 15.1, wrist_pitch: -10.2, wrist_yaw: 11.9}
+              right_arm: {shoulder_pitch: 3.9, shoulder_roll: 89.8, shoulder_yaw: -6.2, elbow: 18.1, wrist_roll: 15.1, wrist_pitch: -10.2, wrist_yaw: 11.9}
             - duration_s: 0.95
-              left_arm: {shoulder_pitch: -4.6, shoulder_roll: -94.0, shoulder_yaw: 12.4, elbow: 0.2, wrist_roll: -15.1, wrist_pitch: -10.2, wrist_yaw: -11.9}
+              left_arm: {shoulder_pitch: 3.9, shoulder_roll: -89.8, shoulder_yaw: 6.2, elbow: 18.1, wrist_roll: -15.1, wrist_pitch: -10.2, wrist_yaw: -11.9}
             - duration_s: 0.35
-              right_arm: {shoulder_pitch: -7.5, shoulder_roll: 88.7, shoulder_yaw: -18.2, elbow: 3.1, wrist_roll: 18.2, wrist_pitch: -6.6, wrist_yaw: 5.5}
+              right_arm: {shoulder_pitch: 2.6, shoulder_roll: 87.2, shoulder_yaw: -9.1, elbow: 19.3, wrist_roll: 18.2, wrist_pitch: -6.6, wrist_yaw: 5.5}
             - duration_s: 0.35
-              left_arm: {shoulder_pitch: -7.5, shoulder_roll: -88.7, shoulder_yaw: 18.2, elbow: 3.1, wrist_roll: -18.2, wrist_pitch: -6.6, wrist_yaw: -5.5}
+              left_arm: {shoulder_pitch: 2.6, shoulder_roll: -87.2, shoulder_yaw: 9.1, elbow: 19.3, wrist_roll: -18.2, wrist_pitch: -6.6, wrist_yaw: -5.5}
             - duration_s: 0.35
-              right_arm: {shoulder_pitch: -5.5, shoulder_roll: 92.4, shoulder_yaw: -14.1, elbow: 1.1, wrist_roll: 16.0, wrist_pitch: -9.1, wrist_yaw: 10.0}
+              right_arm: {shoulder_pitch: 3.5, shoulder_roll: 89.0, shoulder_yaw: -7.0, elbow: 18.5, wrist_roll: 16.0, wrist_pitch: -9.1, wrist_yaw: 10.0}
             - duration_s: 0.25
-              left_arm: {shoulder_pitch: -5.5, shoulder_roll: -92.4, shoulder_yaw: 14.1, elbow: 1.1, wrist_roll: -16.0, wrist_pitch: -9.1, wrist_yaw: -10.0}
+              left_arm: {shoulder_pitch: 3.5, shoulder_roll: -89.0, shoulder_yaw: 7.0, elbow: 18.5, wrist_roll: -16.0, wrist_pitch: -9.1, wrist_yaw: -10.0}
             - duration_s: 0.35
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
             - duration_s: 1.3
@@ -297,14 +303,14 @@ gestures:
     emphasize_both:
         keyframes:
             - duration_s: 1.15
-              right_arm: {shoulder_pitch: -4.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 1.0, wrist_roll: 1.1, wrist_pitch: -25.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -4.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 1.0, wrist_roll: -1.1, wrist_pitch: -25.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 2.9, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 16.2, wrist_roll: 1.1, wrist_pitch: -25.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 2.9, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 16.2, wrist_roll: -1.1, wrist_pitch: -25.3, wrist_yaw: -0.2}
             - duration_s: 0.47
-              right_arm: {shoulder_pitch: -2.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 8.0, wrist_roll: 1.1, wrist_pitch: -15.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -2.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 8.0, wrist_roll: -1.1, wrist_pitch: -15.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 3.9, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 19.7, wrist_roll: 1.1, wrist_pitch: -15.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 3.9, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 19.7, wrist_roll: -1.1, wrist_pitch: -15.3, wrist_yaw: -0.2}
             - duration_s: 0.48
-              right_arm: {shoulder_pitch: -3.2, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 4.0, wrist_roll: 1.1, wrist_pitch: -21.3, wrist_yaw: 0.2}
-              left_arm: {shoulder_pitch: -3.2, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 4.0, wrist_roll: -1.1, wrist_pitch: -21.3, wrist_yaw: -0.2}
+              right_arm: {shoulder_pitch: 3.4, shoulder_roll: 78.9, shoulder_yaw: -0.9, elbow: 17.7, wrist_roll: 1.1, wrist_pitch: -21.3, wrist_yaw: 0.2}
+              left_arm: {shoulder_pitch: 3.4, shoulder_roll: -78.9, shoulder_yaw: 0.9, elbow: 17.7, wrist_roll: -1.1, wrist_pitch: -21.3, wrist_yaw: -0.2}
             - duration_s: 1.3
               right_arm: {shoulder_pitch: 10.1, shoulder_roll: 85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
               left_arm: {shoulder_pitch: 10.1, shoulder_roll: -85.6, shoulder_yaw: 0.0, elbow: 31.4, wrist_roll: 0.0, wrist_pitch: 0.0, wrist_yaw: 0.0}
