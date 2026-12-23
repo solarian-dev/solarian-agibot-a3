@@ -48,6 +48,7 @@ def test_dependencies_carry_no_protobuf():
     deps = PYPROJECT["project"]["dependencies"]
     assert not any("protobuf" in dep for dep in deps)
     assert any(dep.startswith("solarian-agibot>=") for dep in deps)
+    assert any(dep.startswith("solarian-move>=") for dep in deps), "the seeded gesture.yaml is for its GestureSkill"
 
 
 def test_templates_and_agent_files_are_package_data():

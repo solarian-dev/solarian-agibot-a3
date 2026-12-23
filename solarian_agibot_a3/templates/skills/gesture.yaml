@@ -1,4 +1,5 @@
-# GestureSkill gestures for the A3: timed joint keyframes.
+# Gestures for the A3, played by GestureSkill (solarian-move): timed
+# joint keyframes.
 #
 # Each keyframe names the modules it moves and is sent duration_s after the
 # previous one; a module a keyframe leaves out keeps going to its last target,

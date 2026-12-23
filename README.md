@@ -22,10 +22,10 @@ microphone capture, the echo cancelling and a live conversation.
 pip install solarian-agibot-a3
 ```
 
-Or from source, next to `solarian-agibot`:
+Or from source, next to `solarian-agibot`, `solarian-move` and `solarian-voice`:
 
 ```bash
-pip install -e ../solarian-agibot -e .
+pip install -e ../solarian-move -e ../solarian-voice -e ../solarian-agibot -e .
 ```
 
 ## Modules
@@ -72,7 +72,7 @@ from `solarian_agibot_a3/templates/`. Joint values are normalized, -100 to
 100 across each joint's limits in the models, which the bus also uses on the
 robot. It also seeds `conf/skills/move.yaml` (arm and head poses for
 `MoveSkill`, from solarian-move) and `conf/skills/gesture.yaml` (gestures
-for `GestureSkill`, from solarian-agibot). The arms stream each gesture as
+for `GestureSkill`, also from solarian-move). The arms stream each gesture as
 one smooth path, timed within the seeded 0.8 rad/s arm limit, and the
 forearm and wrist trail the shoulder; `A3ArmModule` never follows a streamed
 target faster than `max_joint_speed`. The head's nods and shakes need the
